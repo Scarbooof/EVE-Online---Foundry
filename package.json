@@ -1,0 +1,25 @@
+{
+  "name": "foundry-eve-planner",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "build": "node scripts/cloudflare-pages.mjs dist",
+    "dev": "npm run build && node scripts/preview.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "1.31.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "eslint": "9.39.4",
+    "eslint-plugin-react": "7.37.5"
+  }
+}

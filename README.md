@@ -1,9 +1,59 @@
-# EVE-Online---Foundry
-Industry Planning Tool
+# Foundry 1.0.2
 
-Inspired By Ravwork
+An EVE Online industry planner for manufacturing, reactions, inventory, job scheduling and market comparisons between C-J6MT and Jita.
 
-Ideation By Scarbooof
+Written by G, ideation by Scarbooof.
 
-Written By Chatgpt
+## Start locally
 
+Install Node.js 24 with npm. In a terminal in the folder containing this README, run
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+Open http://127.0.0.1:8788 in your browser. Stop with Ctrl+C and restart after editing the code. The preview builds once per start. No Cloudflare account or API key is required for local development.
+
+## Put the project on GitHub
+
+1. Create an empty local repository with GitHub Desktop.
+2. Extract the source archive and copy its contents into the repository folder. Keep README.md, package.json and .gitignore at the top level.
+3. Review the changes and commit them. Use Publish repository and choose the visibility you want.
+
+The private flag in package.json prevents npm package publication. GitHub visibility is controlled separately. The ignore file keeps installed dependencies, generated builds and local environment files out of Git.
+
+## Where to edit
+
+| Path | Contents |
+| --- | --- |
+| app/page.jsx | Planner, navigation and application state |
+| app/globals.css | Layout and themes |
+| app/industry.jsx, app/stage-editor.jsx, app/item-lists.jsx | Configuration, production stages and list controls |
+| app/comparison.jsx, app/trends.jsx | Market comparisons and charts |
+| lib/plan.mjs, lib/industry.mjs, lib/stages.mjs | Production calculations, job allocation and types |
+| lib/settings.mjs, lib/pricing.mjs | Settings and pricing logic |
+| app/api/market/route.ts | Server-side Goonmetrics requests |
+| lib/*.json, public/ | Bundled data, price snapshots and icons |
+| scripts/ | Build, preview, packaging and optional catalog preparation |
+| tests/ | Node tests and reference data |
+
+The included catalogs are ready to use. The optional Python catalog tools require external data in the formats specified in their source. Browser settings are local to each site origin. Live updates require internet access and the upstream market service. Bundled prices are snapshots.
+
+## Build for Cloudflare Pages
+
+After installing dependencies, run
+
+```sh
+npm run build
+python scripts/package.py
+```
+
+The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.0.2-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
+
+For a Git-connected Pages build, use Node 24, build command `npm run build` and output directory `dist`. The build includes a Worker for /api/market. Static hosting alone, including GitHub Pages, cannot run that endpoint.
+
+## Credits
+
+EVE Online and associated game data and artwork belong to CCP Games. Foundry is an independent fan project. Market data comes from Goonmetrics. Third-party dependencies retain their respective licenses.
