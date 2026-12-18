@@ -345,3 +345,49 @@ html.black{color-scheme:dark;--ink:#e8edf4;--link:#93c9ff;--sub:#b1bfce;--gray:#
 dialog section>.row:first-child{position:sticky;top:0;z-index:3}
 dialog button[aria-label="Close"]{min-width:30px;min-height:30px}
 footer{flex-wrap:wrap;gap:10px}
+
+/* Action controls share a neutral surface. Navigation keeps its tab styling. */
+button:is(.bare,.icon):not(.stage),.jobs th button.bare,.shopping th button.bare,.comparison th button.bare {
+ background:var(--gray);color:var(--ink);border:1px solid var(--line);padding:4px 8px;
+ text-decoration:none;min-height:28px;line-height:1.25
+}
+button:is(.bare,.icon):not(.stage):hover,.jobs th button.bare:hover,.comparison th button.bare:hover,.shopping th button.bare:hover{background:var(--blue);text-decoration:none;border-color:var(--link)}
+button.icon:not(.stage),button.reorder{padding:3px 5px;min-width:27px;vertical-align:middle}
+.reorder svg,button.icon svg{width:15px;height:15px}
+button:disabled{opacity:.62}
+.facilities>.row{flex-wrap:wrap;gap:6px}
+dialog:is([aria-label="Sales estimates"],[aria-label="Product group assignments"]){width:min(1020px,96vw)}
+dialog .assignments .scroll{max-height:62vh}
+dialog .scroll{margin:12px 0}
+dialog .price{width:150px}
+dialog .price::placeholder{color:var(--ink);opacity:1}
+.stats .metric{display:flex;align-items:center;text-align:center}
+.stats .metric strong{overflow-wrap:anywhere}
+.funds .row{flex-wrap:wrap;gap:8px 20px}
+.funds .row>span b{display:block;color:var(--ink)}
+.funds .actions{margin-left:auto}
+.jobs{table-layout:fixed;width:100%;min-width:1130px}
+.jobs thead th:first-child{width:26%}
+.jobs thead th:not(:first-child){width:calc(74% / 7)}
+.jobs :is(td,th){white-space:normal;overflow-wrap:anywhere;padding:5px 6px}
+.jobs th button.bare{white-space:normal;max-width:100%;padding:3px 5px}
+.jobs .job .item>span{display:block;white-space:normal;max-width:none}
+.jobs .job small{display:block}
+.stage.row{flex-wrap:wrap;gap:4px 12px}
+.stage.row>span:last-child{overflow-wrap:anywhere;display:block}
+.stageindex{align-items:center;gap:5px}
+.comparison tbody td:first-child button.bare{width:100%;justify-content:flex-start;text-align:left}
+@media(max-width:800px){.funds .actions{margin-left:0}.stats .metric{font-size:.8rem}}
+.basket-sales{flex-wrap:wrap;justify-content:flex-start;gap:12px 32px;padding:9px 12px;background:var(--gray);border:1px solid var(--line);font-size:.875rem}
+
+/* Sortable headers inherit the table header surface. */
+:root table thead th button.bare,:root table thead th button.bare:hover{
+ background:transparent;border:0;min-height:0;padding:3px 0;color:inherit;font-weight:bold;text-decoration:none
+}
+:root table thead th button.bare:hover{color:var(--link)}
+.stage.row>span.stage-summary{display:flex;flex-wrap:wrap;gap:9px}
+.stage-summary svg{height:16px;width:16px;flex-shrink:0}
+.stage-summary i{height:16px}
+.stats .metric strong{font-size:clamp(.84rem,1.08vw,1rem)}
+.funds .row>span{flex:1 1 205px}
+.funds .row>span b{font-size:.84rem}

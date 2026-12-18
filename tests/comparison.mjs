@@ -6,15 +6,15 @@ import preset from '../lib/preset.json' with {type:'json'}
 import {catalog,parseBasket,comparisonRow,ratioBand} from '../lib/comparison.mjs'
 import {CJ,JITA} from '../lib/pricing.mjs'
 const market=catalog(data,db),{lists,items}=market
-test('Four complete watchlists in production and hull size order',()=>{
- assert.deepEqual(lists.map(l=>l.length),[43,66,49,101])
- assert.equal(new Set(lists.flat()).size,259)
+test('Five complete watchlists in production and hull size order',()=>{
+ assert.deepEqual(lists.map(l=>l.length),[38,62,36,49,101])
+ assert.equal(new Set(lists.flat()).size,286)
  for(const l of lists)assert.ok(l.every((id,i)=>items[id].volume>0&&(!i||items[id].rank>=items[l[i-1]].rank)))
- for(const id of preset.ships)assert.ok(lists[3].includes(String(id)))
+ for(const id of preset.ships)assert.ok(lists[4].includes(String(id)))
  for(const [id,v] of Object.entries(db))if(v.kind==='reaction')assert.equal(lists[1].includes(id),v.group!==712&&!v.name.startsWith('Unrefined '),v.name)
- for(const [id,[name,vol,g,ship]] of Object.entries(data.types))if(ship)assert.equal(lists[3].includes(id),!!db[id]?.copies&&![902,4594,5120].includes(g),name)
+ for(const [id,[name,vol,g,ship]] of Object.entries(data.types))if(ship)assert.equal(lists[4].includes(id),!!db[id]?.copies&&![902,4594,5120].includes(g),name)
  assert.equal(lists[0].filter(i=>items[i].category==='Tier 4 PI').length,8)
- assert.deepEqual([...new Set(lists[3].map(i=>items[i].role))],['Combat','Hauling','Mining'])
+ assert.deepEqual([...new Set(lists[4].map(i=>items[i].role))],['Combat','Hauling','Mining'])
  assert.equal(items['12005'].volume,10000)
 })
 test('Shopping list accepts pasted rows, merges repetitions, reports mistakes',()=>{
@@ -47,7 +47,7 @@ test('Raw materials follow the original moon tiers and eight minerals',()=>{
  assert.deepEqual(raw.slice(0,20).map(r=>r.tier),['R4','R8','R16','R32','R64'].flatMap(t=>Array(4).fill(t)))
  assert.deepEqual(raw.filter(r=>r.tier==='R32').map(r=>r.name),['Caesium','Hafnium','Mercury','Technetium'])
  assert.deepEqual(raw.filter(r=>r.category==='Minerals').map(r=>r.name),['Tritanium','Pyerite','Mexallon','Isogen','Nocxium','Zydrine','Megacyte','Morphite'])
- assert.equal(raw.filter(r=>r.category==='Ice products').length,7)
+ assert.equal(raw.filter(r=>r.category==='Triglavian materials').length,2)
  assert.equal(parseBasket('Neo-Jadarite 2',market).quantities.size,1)
 })
 
@@ -63,7 +63,7 @@ test('Every comparison item has a bundled PNG icon',()=>{
 })
 
 test('Invention includes the full CCP research equipment groups in order',()=>{
- const entries=lists[2].map(id=>items[id])
+ const entries=lists[3].map(id=>items[id])
  assert.deepEqual(entries.map(r=>r.category),[...Array(8).fill('Decryptors'),...Array(23).fill('Datacores'),...Array(18).fill('Ancient relics')])
  for(const quality of ['Intact','Malfunctioning','Wrecked'])assert.equal(entries.filter(r=>r.name.includes(quality)).length,6)
  assert.ok(entries.some(r=>r.name==='Accelerant Decryptor'))
@@ -76,15 +76,15 @@ test('Preset filters leave special ships and unrefined materials available for m
  const basket=parseBasket(hidden.join('\n'),market)
  assert.equal(basket.quantities.size,hidden.length)
  for(const id of basket.quantities.keys())assert.ok(!lists.flat().includes(id))
- for(const name of ['Ishtar','Hawk','Babaroga','Crane','Hulk'])assert.ok(lists[3].includes(market.names.get(name.toLowerCase())))
+ for(const name of ['Ishtar','Hawk','Babaroga','Crane','Hulk'])assert.ok(lists[4].includes(market.names.get(name.toLowerCase())))
  assert.ok(lists[0].slice(-8).every(i=>items[i].category==='Tier 4 PI'))
- assert.ok(lists[1].slice(-4).every(i=>items[i].category==='Fuel blocks'))
+ assert.ok(lists[2].slice(7,11).every(i=>items[i].category==='Fuel blocks'))
 })
 
 test('Ice products, reaction exclusions and mining command destroyers',()=>{
- const ice=lists[0].map(i=>items[i]).filter(r=>r.category==='Ice products')
+ const ice=lists[2].map(i=>items[i]).filter(r=>r.category==='Ice products')
  assert.deepEqual(ice.map(r=>r.name),['Helium Isotopes','Hydrogen Isotopes','Nitrogen Isotopes','Oxygen Isotopes','Heavy Water','Liquid Ozone','Strontium Clathrates'])
- const mining=lists[3].map(i=>items[i]).filter(r=>r.role==='Mining')
+ const mining=lists[4].map(i=>items[i]).filter(r=>r.role==='Mining')
  assert.deepEqual(mining.map(r=>r.name),['Endurance','Prospect','Outrider','Hulk','Mackinaw','Skiff'])
  assert.equal(mining[2].category,'Mining · Command Destroyer')
  assert.equal(items[market.names.get('bifrost')].role,'Combat')
@@ -114,18 +114,17 @@ test('Price category files retain ordered unique market IDs including non-preset
  assert.equal(file.includes('browser-only'),false)
  assert.deepEqual(readCategory(file,items),{name:'My ships',ids:parsed.ids})
  for(const bad of ['bad','{}',file.replace('29984','999999999'),file.replace('"version": 1','"version": 2')])assert.throws(()=>readCategory(bad,items))
- for(const name of ['','Shopping list','Raw MATERIALS','my ships'])assert.throws(()=>categoryData(name,parsed.ids,items,['My ships']))
+ for(const name of ['','Shopping list','mINERALS','my ships'])assert.throws(()=>categoryData(name,parsed.ids,items,['My ships']))
  assert.throws(()=>categoryData('Test',[],items))
 })
 
-import {parseHistory,historyWindow,recentHighs} from '../lib/trends.mjs'
+import {esiHistory,historyWindow,recentHighs} from '../lib/trends.mjs'
 import snapshot from '../lib/history.json' with {type:'json'}
 test('Daily high history keeps separate series, sorted by completed UTC day, without filling gaps',()=>{
  const now=Date.parse('2026-01-07T13:00Z')
- assert.deepEqual(historyWindow(now),{start:'2025-12-08',end:'2026-01-06'})
- const xml='<type id="34"><history date="2026-01-07" maxPrice="99"/><history maxPrice="4.25" date="2026-01-06"/><history date="2025-12-08" maxPrice="3.99"/><history date="2025-12-07" maxPrice="9"/></type><type id="35"><history date="2026-01-02" maxPrice="7.01"/></type>'
- assert.deepEqual(parseHistory(xml,['34','35'],now),{34:[['2025-12-08',3.99],['2026-01-06',4.25]],35:[['2026-01-02',7.01]]})
- assert.deepEqual(parseHistory(xml,['35'],now),{35:[['2026-01-02',7.01]]})
+ assert.deepEqual(historyWindow(now),{start:'2025-10-07',end:'2026-01-06'})
+ assert.deepEqual(historyWindow(Date.parse('2026-05-31T01:00Z')),{start:'2026-02-28',end:'2026-05-30'})
+ assert.deepEqual(esiHistory([{date:'2026-01-07',highest:99},{date:'2026-01-06',highest:4.25},{date:'2025-10-07',highest:3.99},{date:'2025-10-06',highest:9}],now),[['2025-10-07',3.99],['2026-01-06',4.25]])
  assert.deepEqual(recentHighs([['2025-12-31',0],['2025-12-32',4]],now),[])
 })
 test('All built-in market items have a valid history snapshot',()=>{

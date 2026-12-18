@@ -1,20 +1,21 @@
 'use client'
 import {useState,useEffect,useMemo,useRef,useSyncExternalStore} from 'react'
-import {Plus,Layers,SlidersHorizontal,ChevronDown,ChevronRight,RotateCcw,Boxes,Package,Trash2,Copy,Check,X,Search,Download,ShoppingCart,Clock3,LayoutGrid,Coins,RefreshCw,TriangleAlert,ChartNoAxesColumn,Warehouse,Info,Box} from 'lucide-react'
+import {Plus,Layers,SlidersHorizontal,ChevronDown,ChevronRight,RotateCcw,Boxes,Package,Trash2,Copy,Check,X,Search,Download,ShoppingCart,Clock3,ListChecks,Coins,RefreshCw,TriangleAlert,ChartNoAxesColumn,Warehouse,Box} from 'lucide-react'
 import {balancesHull,productionTypes,sourcingTypes} from '../lib/stages.mjs'
 import StageEditor from "./stage-editor"
-import {scheduleBatches,plan,defaults,empty,example,parseList,parseOrders,orderText,profile} from '../lib/plan.mjs'
+import {batchSlots,scheduleBatches,plan,defaults,empty,example,parseList,parseOrders,orderText} from '../lib/plan.mjs'
 import {MarketChoices,Facilities,Taxes} from './industry'
 import {adjusted,blueprint,decryptors} from '../lib/industry.mjs'
-import {estimates,sortedShopping} from '../lib/pricing.mjs'
+import {estimates,sortedShopping,purchasePrice,sortedSurplus,summaryISK as money} from '../lib/pricing.mjs'
 import Comparison from './comparison'
 import PriceLink from './price-link'
 import {Overrides} from './item-lists'
 import {upgradeHullSettings,currentSettings,validateSettings,readSettings,writeSettings,maxFileBytes} from '../lib/settings.mjs'
 import icons from '../lib/icons.json'
+import loadout from '../lib/loadout.json'
+import {restoreQuotes,refreshBatch} from '../lib/market.mjs'
 import snap from '../lib/quotes.json'
 const fmt=x=>x?.toLocaleString('en-US',{maximumFractionDigits:2})??'—'
-const stamp=t=>t&&Number.isFinite(Date.parse(t))?new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC':'—'
 const isk=n=>n>=1e12?fmt(n/1e12)+' T':n>=1e9?fmt(n/1e9)+' B':n>=1e6?fmt(n/1e6)+' M':fmt(n)
 const duration=s=>{let m=Math.ceil(s/60);return s<60?Math.ceil(s)+'s':[Math.floor(m/1440)+'d',Math.floor(m%1440/60)+'h',m%60+'m'].filter(x=>x[0]!=='0').join(' ')||'0m'}
 const markets={'1049588174021':'C-J6MT Keepstar','60003760':'Jita IV - 4'}
@@ -138,8 +139,9 @@ export default function Page(){
  return new URLSearchParams(location.search).get('priceLink')==='1'?<PriceLink/>:<Planner/>
 }
 function Planner(){
+ const [surplusSort,setSurplusSort]=useState([null,1])
  const [stageSort,setStageSort]=useState({})
- const [db,setDB]=useState(null),[p,setP]=useState(empty),[c,setC]=useState({...defaults,...profile}),[view,show]=useState(false),[tab,select]=useState(0),[stockTab,st]=useState('stock'),[modal,open]=useState(''),[text,edit]=useState(''),[notice,tell]=useState(''),[sortShopping,setShoppingSort]=useState(['name',1]),[folded,fold]=useState({}),[cache,update]=useState(snap),[tick,refresh]=useState(0),[busy,loading]=useState(false),[fail,failed]=useState(false),[saved,save]=useState({}),[fatal,stop]=useState(false)
+ const [db,setDB]=useState(null),[p,setP]=useState(empty),[c,setC]=useState(loadout),[view,show]=useState(false),[tab,select]=useState(0),[stockTab,st]=useState('stock'),[modal,open]=useState(''),[text,edit]=useState(''),[notice,tell]=useState(''),[sortShopping,setShoppingSort]=useState(['name',1]),[folded,fold]=useState({}),[cache,update]=useState(()=>restoreQuotes(snap)),[tick,refresh]=useState(0),[busy,loading]=useState(false),[fail,failed]=useState(false),[saved,save]=useState({}),[fatal,stop]=useState(false)
  const timer=useRef(),fileInput=useRef(),destination=useRef(false)
  const [draft,setDraft]=useState(null),[fileName,setFileName]=useState(''),[issue,report]=useState(''),[incoming,setIncoming]=useState(null)
  const editing=view===true?(draft??c):c
@@ -162,7 +164,7 @@ function Planner(){
  if(ctrl.signal.aborted)return
  try{const state=JSON.parse(localStorage.getItem(key));if(state){const previous=state.p
  const untouched=previous?.demo&&JSON.stringify(previous.targets)===JSON.stringify(example().targets)&&!Object.keys(previous.tune||{}).length
- setP(untouched?{...previous,targets:{},orders:{},demo:false}:previous?{...previous,tune:{}}:empty());setC({...defaults,...profile,...upgradeHullSettings(state.c),...(state.c.split===false&&state.c.slots?{manufacturing:state.c.slots,reaction:state.c.slots,split:undefined,slots:undefined}:{})});save(state.saved||{});update(Object.fromEntries(Object.keys(snap).map(k=>[k,{...state.cache?.[k],...Object.fromEntries(Object.entries(snap[k]).map(([id,q])=>{const old=state.cache?.[k]?.[id];return [id,old?.updated>q.updated?{...q,...old}:q]}))}])))}}catch{}
+ setP(untouched?{...previous,targets:{},orders:{},demo:false}:previous?{...previous,tune:{}}:empty());setC({...defaults,...upgradeHullSettings(state.c),...(state.c.split===false&&state.c.slots?{manufacturing:state.c.slots,reaction:state.c.slots,split:undefined,slots:undefined}:{})});save(state.saved||{});update(restoreQuotes(snap,state.cache))}}catch{}
  setDB(data)
  }).catch(()=>{if(!ctrl.signal.aborted)stop(true)})
  return ()=>ctrl.abort()
@@ -174,7 +176,7 @@ function Planner(){
   return {}
  },[db,p,c,ready,esi])
  const ids=result.shopping?.map(j=>j.id).sort().join(',')||''
- const saleIds=result.jobs?Object.keys(p.targets).sort().join(','):''
+ const saleIds=result.jobs?[...new Set([...Object.keys(p.targets),...result.surplus.map(j=>j.id)])].sort().join(','):''
  useEffect(()=>{
   if(!ready||!saleIds)return
   const controller=new AbortController()
@@ -204,13 +206,7 @@ function Planner(){
    for(let i=0;i<all.length;i+=50){
     if(controller.signal.aborted)return
     const list=all.slice(i,i+50)
-    try{
-     const resp=await fetch('/api/market?station='+station+'&ids='+list.join(','),{signal:controller.signal,cache:'no-store'})
-     if(!resp.ok){partial=true;continue}
-     const quotes=await resp.json()
-     if(list.some(id=>!quotes[id]))partial=true
-     if(!controller.signal.aborted)update(last=>({...last,[station]:{...last[station],...quotes}}))
-    }catch{partial=true}
+    if(!await refreshBatch(station,list,controller.signal,update))partial=true
    }
   }
   queueMicrotask(()=>{if(!controller.signal.aborted){loading(true);failed(false)}})
@@ -219,6 +215,7 @@ function Planner(){
  },[ids,saleIds,c.market,c.saleMarket,tick,view])
  if(!db)return <center>{fatal?<button onClick={()=>location.reload()}>Retry loading blueprints</button>:'Loading industry data…'}</center>
  const r=result
+ const anyClosed=r.stages?.some(s=>folded[s.number]!==false)
  const change=next=>{if(next.targets||'stock' in next||'reserve' in next)submitted(false);setP(last=>({...last,...(next.targets?{demo:false}:{}),...next}))}
  // Planner calculations and browser persistence only observe the committed config.
  const config=next=>{
@@ -227,7 +224,7 @@ function Planner(){
  }
  const close=()=>{open('');setIncoming(null)}
  const popup=m=>{edit('');open(m)}
- const inventory=r[stockTab]||parseList(p[stockTab],db),jobs=r.jobs||[],extra=r.surplus||[]
+ const inventory=r[stockTab]||parseList(p[stockTab],db),jobs=r.jobs||[]
  function editProducts(productText){
   const {data:targets,orders}=parseOrders(productText,db)
   change({productText,targets,orders,tune:{}});select(0);fold({})
@@ -238,18 +235,22 @@ function Planner(){
  function removeStock(id){
   change({[stockTab]:p[stockTab].split(/\r?\n/).filter(line=>!parseList(line,db).data[id]).join('\n')})
  }
- const price=id=>(cache[c.market]?.[id]?.[c.side]||undefined)
+ const price=id=>purchasePrice(cache[c.market]?.[id]?.[c.side]||null,c.side,c)
  const shopping=sortedShopping(r.shopping||[],db,price,sortShopping)
- const summary=estimates(p,db,c,{shopping,fees:r.fees},cache)
+ const summary=estimates(p,db,c,{shopping,fees:r.fees,surplus:r.surplus},cache)
+ const extra=sortedSurplus(summary.surplusRows,surplusSort)
  const unpriced=summary.outputs.filter(x=>!x.unit).length
- const ratesMissing=jobs.some(j=>j.eff.index===0&&j.eff.tax===0)
+ const ratesMissing=jobs.some(j=>j.eff.index===0)
  const missing=shopping.filter(j=>!price(j.id)).length
 
- const timestamps=shopping.map(j=>cache[c.market]?.[j.id]?.updated).filter(Boolean).sort()
+ const savedSale=j=>cache[c.saleMarket]?.[j.id]?.[c.saleSide+'Saved']
+ const savedInput=j=>cache[c.market]?.[j.id]?.[c.side+'Saved']
+ const usingSaved=shopping.some(savedInput)||extra.some(savedSale)||summary.outputs.some(j=>c.salePrices[j.id]==null&&savedSale(j))
+ const timestamps=shopping.map(j=>cache[c.market]?.[j.id]?.[c.side+'At']).filter(Boolean).sort()
  const rows=()=>[
- [['Stage','Batch','Product','Activity','Required runs','Slots','Runs per slot','Planned runs','Extra runs','Output units','Duration seconds','Facility','ME','TE','Runs per BPC limit','Job ISK each','Job ISK total'],...(r.stages||[]).flatMap(s=>Array.from(scheduleBatches(s,stageSort[s.number]||[null,1]),b=>b.rows.map(j=>[s.display,b.number,j.name,j.kind,j.need,j.slots,j.runs,j.total,j.total-j.need,j.made,Math.ceil(j.duration),j.eff.facility,j.eff.me,j.eff.te,j.eff.bpc?.cap,j.fee.per,j.cost])).flat())],
+ [['Stage','Batch','Product','Activity','Required runs','Planned runs','Extra runs','Slots','Runs per slot','Output units','Duration seconds','Facility','ME','TE','Runs per BPC limit','Job ISK each','Job ISK total'],...(r.stages||[]).flatMap(s=>Array.from(scheduleBatches(s,stageSort[s.number]||[null,1]),b=>b.rows.map(j=>[s.display,b.number,j.name,j.kind,j.need,j.total,j.total-j.need,j.slots,j.runs,j.made,Math.ceil(j.duration),j.eff.facility,j.eff.me,j.eff.te,j.eff.bpc?.cap,j.fee.per,j.cost])).flat())],
  [['Material','Required','Total volume (m³)','Reserved','To buy','Unit ISK','Estimated ISK'],...shopping.map(j=>[db[j.id].name,j.gross,+j.volume.toFixed(6),j.keep,j.qty,price(j.id)??'',price(j.id)?(j.qty*price(j.id)).toFixed(2):''])],
- [['Product','Required units','Produced units','Surplus units'],...extra.map(j=>[j.name,j.qty,j.made,j.spare])]
+ [['Product','Required units','Produced units','Surplus units','Price (ISK)'],...extra.map(j=>[j.name,j.qty,j.made,j.spare,j.price??''])]
  ]
  async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied to clipboard')}catch{edit(value);open('Copy text')}}
  function clearDraft(){
@@ -313,7 +314,7 @@ function Planner(){
  const compare=view==='market'
 
  return <>
- <header id="top"><div className="wrap bar"><div className="logo">Foundry</div><nav><button className={!view?'active':''} onClick={()=>switchPage(false)}><Layers/>Planner</button><button className={compare?'active':''} onClick={()=>switchPage('market')}>Price comparison</button><button className={view===true?'active':''} onClick={()=>switchPage(true)}><SlidersHorizontal/>Industry config</button></nav>
+ <header id="top"><div className="wrap bar"><div className="logo">Foundry</div><nav><button className={!view?'active':''} onClick={()=>switchPage(false)}><Layers/>Production planner</button><button className={compare?'active':''} onClick={()=>switchPage('market')}>Price comparison</button><button className={view===true?'active':''} onClick={()=>switchPage(true)}><SlidersHorizontal/>Industry config</button></nav>
  </div></header>
  <div className="sky"/><main className="wrap">
  <div className="row heading"><h1>{compare?'Price comparison':view?'Industry config':'Production planner'}</h1>{view===true&&<div className="actions"><label className="theme-choice"><input type="checkbox" checked={!!editing.blackTheme} onChange={e=>config({blackTheme:e.target.checked})}/> Black theme</label><button onClick={()=>popup('Reset config')}><RotateCcw/>Reset config</button>
@@ -321,7 +322,7 @@ function Planner(){
  <button onClick={()=>fileInput.current.click()}>Upload settings</button>
  <input hidden type="file" ref={fileInput} aria-label="Settings JSON file" accept=".json,application/json" onChange={loadFile}/>
  {actions}</div>}</div>
- {compare?<Comparison {...{db,cache,update,shopping,fmt,copy,Item,Modal,SearchList}}/>:view?<>
+ {compare?<Comparison fees={c} {...{db,cache,update,shopping,fmt,copy,Item,Modal,SearchList}}/>:view?<>
  <div className="configstatus" role="status">
  {issue&&<p role="alert" className="warn">{issue}</p>}
  {fileName&&<span>Loaded <b>{fileName}</b>. </span>}
@@ -333,52 +334,41 @@ function Planner(){
  <div className="actions"><button className="bare" disabled={!list.length&&!products} onClick={()=>popup('Clear all products?')}><Trash2/>Clear All</button><button className="primary" onClick={()=>popup('Add product')}><Plus/>Add product</button></div></div>
  <EntryBox db={db} label="Products" data={p.targets} rows={recognized.rows} value={products} write={editProducts} remove={removeProduct}/>
  </section>
- <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><div className="seg">{['stock','reserve'].map((k,i)=><button key={k} className={stockTab===k?'selected':''} onClick={()=>st(k)}>{i?'Reserve':'On hand'}</button>)}</div>
- <button className="bare" disabled={!p[stockTab]} onClick={()=>change({[stockTab]:''})}><Trash2/>Clear</button></div></div>
+ <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><button className="bare" disabled={!p[stockTab]} onClick={()=>change({[stockTab]:''})}><Trash2/>Clear</button><div className="seg">{['stock','reserve'].map((k,i)=><button key={k} className={stockTab===k?'selected':''} onClick={()=>st(k)}>{i?'Reserve':'On hand'}</button>)}</div>
+ </div></div>
  <EntryBox key={stockTab} db={db} label={stockTab==='stock'?'Inventory on hand':'Stock to reserve'} data={inventory.data} value={p[stockTab]} write={value=>change({[stockTab]:value})} remove={removeStock}/></section>
  </div>
  <div className="calcbar"><MarketChoices {...{c,config}}/><button className="primary" disabled={!list.length||errors.length>0} onClick={()=>{submitted(true);refresh(tick+1);select(0);fold({})}}>Calculate</button>
- <button className="bare" onClick={()=>popup('Slot capacity')}>{c.manufacturing} manufacturing · {c.reaction} reaction slots</button>
  {!ready&&list.length>0&&<span>Ready for input · press Calculate when finished</span>}</div>
  {errors.length>0&&<p role="alert" className="orders-alert">{errors.join(' ')}</p>}
  {r.error?<div className="card alert"><TriangleAlert/>{r.error}</div>:ready&&list.length?<><section className="card stats">
- {[[LayoutGrid,'Peak slots',<>{Math.max(...r.stages.map(s=>s.manufacturing),0)} M / {Math.max(...r.stages.map(s=>s.reaction),0)} R</>],[ChartNoAxesColumn,'Planned runs',<>{fmt(r.total)} <mark>+{fmt(r.extra)} extra</mark></>],[Clock3,'Total duration',duration(r.seconds)],[Coins,'Purchases + jobs',<>{summary.expenses==null?'—':isk(summary.expenses)} <em>ISK</em></>]].map(([Icon,label,val],i)=><button className="metric bare" key={label} onClick={()=>i===0?popup('Slot capacity'):i===3?select(1):popup(i===1?'Planned runs':'Total duration')} title={['Adjust slot capacity','View run breakdown','View stage durations','Open shopping list'][i]}><Icon/><span><small>{label}</small><strong>{val}</strong></span></button>)}
+ {[[Clock3,'Total reaction time',duration(r.queues.reaction)],[Clock3,'Total manufacturing time',duration(r.queues.manufacturing)],[Coins,'Material + job cost',money(summary.expenses)],[ChartNoAxesColumn,'Profit',money(summary.net)]].map(([Icon,label,val])=><div className="metric" key={label}><Icon/><span><small>{label}</small><strong>{val}</strong></span></div>)}
  </section>
  <section className="funds">
- <div className="row"><span>Material purchases <b>{fmt(summary.materials)} ISK</b></span><span>Job costs <b>{fmt(r.fees)} ISK</b></span><span>Sales after fees <b>{fmt(summary.sales)} ISK</b></span><span>Cash difference <b>{fmt(summary.net)} ISK</b></span>
- <button className="bare" disabled={busy} onClick={()=>refresh(tick+1)}>{busy?'Updating…':'Refresh prices'}</button></div>
- <p><small>Sales include a {c.saleTax}% deduction for sales tax and broker fee. Cash difference subtracts purchases and job costs. Invention, shipping, owned stock and surplus are excluded.</small></p>
- {(ratesMissing||missing||unpriced||r.fees==null)?<p className="warn">{ratesMissing&&'Some jobs use 0% tax and 0% system index. Check Industry config. '}{missing>0&&missing+' material prices missing. '}{unpriced>0&&unpriced+' sale prices missing. '}{r.fees==null&&'Some jobs lack adjusted prices. '}{(missing>0||unpriced>0||r.fees==null)&&'Unavailable totals show a dash.'}</p>:null}
- <p><small>CCP adjusted prices · {esi.live?'ESI':'saved snapshot'} · {stamp(esi.stamp)}. {fail&&'Market refresh incomplete. Showing available saved quotes.'}</small></p>
- <details><summary>Sale estimates · {markets[c.saleMarket]} · {c.saleSide==='sell'?'lowest ask':'highest bid'} · {summary.outputs.length} products</summary>
- <p>Enter a price to override a product quote. Clear the field to use the market again.</p>
- <div className="scroll"><table><thead><tr><th>Product</th><th>Target units</th><th>Quote (UTC)</th><th>ISK / unit</th><th>After-fee ISK</th></tr></thead><tbody>
- {summary.outputs.map(x=><tr key={x.id}><td>{db[x.id].name}</td><td>{fmt(x.qty)}</td><td>{c.salePrices[x.id]?'Manual':stamp(cache[c.saleMarket]?.[x.id]?.updated)}</td><td><Num className={'num price '+(c.salePrices[x.id]?'pinned':'')} nullable decimal min={.01} max={1e15} label={db[x.id].name+' sale price'} value={c.salePrices[x.id]} placeholder={fmt(x.unit)} onChange={v=>config({salePrices:{...c.salePrices,[x.id]:v}})}/></td><td>{fmt(x.proceeds)}</td></tr>)}
- </tbody></table></div><button onClick={()=>download('Product sales.csv',[['Product','Units','Station','Order','ISK per unit','After-fee ISK'],...summary.outputs.map(x=>[db[x.id].name,x.qty,markets[c.saleMarket],c.salePrices[x.id]?'manual':c.saleSide,x.unit,x.proceeds??''])])}>Export sales CSV</button>{Object.values(c.salePrices).some(Boolean)&&<button onClick={()=>config({salePrices:{}})}>Clear sale overrides</button>}</details>
+ <div className="row">{[['Material purchases',summary.materials],['Job costs',r.fees],['Sales tax',summary.tax],['Sale broker fee',summary.saleBroker],['Total revenue',summary.sales],['Total price of surplus',summary.surplus]].map(([title,value])=><span key={title}>{title} <b>{money(value)}</b></span>)}
+ <div className="actions"><button onClick={()=>popup('Sales estimates')}>Sales estimates</button>
+ <button disabled={busy} onClick={()=>refresh(tick+1)}>{busy?'Updating…':'Refresh prices'}</button></div></div>
+ {(ratesMissing||missing||unpriced||summary.missingSurplus||r.fees==null||fail||(!busy&&usingSaved))?<p className="warn">{ratesMissing&&'Some jobs use a 0% system index. '}{missing>0&&missing+' material prices missing. '}{unpriced>0&&unpriced+' sale prices missing. '}{summary.missingSurplus>0&&summary.missingSurplus+' surplus prices missing. '}{r.fees==null&&'Some jobs lack adjusted prices. '}{!busy&&(usingSaved?'Some estimates use saved market prices.':fail?'Market refresh incomplete.':'')}</p>:null}
  </section>
  <section className="card results">
- {tab===0&&jobs.some(j=>db[j.id].group===1136&&j.gross>0)&&<p className="strip">Make the fuel blocks before starting the reactions that use them.</p>}
  <div className="row tools"><div className="tabs">{[Layers,ShoppingCart,Boxes].map((Icon,i)=><button className={tab===i?'active':''} onClick={()=>select(i)} key={i}><Icon/>{names[i]} <b>{[jobs,shopping,extra][i].length}</b></button>)}</div>
- <div className="actions"><button className="bare" onClick={()=>copy(tab===1?shopping.map(j=>db[j.id].name+'\t'+j.qty).join('\n'):rows()[tab].map(v=>v.join('\t')).join('\n'))}><Copy/>{tab===1?'Copy to EVE':'Copy'}</button><button className="bare" onClick={()=>download(names[tab]+'.csv',rows()[tab])}><Download/>CSV</button></div></div>
- {tab===0?<><div className="row strip"><button className="bare hint" onClick={()=>popup('Slot capacity')}><Info/>How balancing works</button></div>
- {r.stages.length>1&&<div className="stageindex"><span>Jump to</span>{r.stages.map(v=><button key={v.number} className="bare" onClick={()=>{fold({...folded,[v.number]:false});requestAnimationFrame(()=>document.getElementById('stage-'+v.number)?.scrollIntoView({block:'start'}))}}>{v.display}. {stageName(v)}</button>)}<button className="bare" onClick={()=>fold(Object.values(folded).some(Boolean)?{}:Object.fromEntries(r.stages.map(s=>[s.number,true])))}>{Object.values(folded).some(Boolean)?'Expand all':'Collapse all'}</button></div>}
+ <div className="actions"><button className="bare" onClick={()=>copy(tab===1?shopping.map(j=>db[j.id].name+'\t'+j.qty).join('\n'):rows()[tab].map(v=>v.join('\t')).join('\n'))}><Copy/>{tab===1?'Copy to EVE':'Copy'}</button>{tab!==0&&<button className="bare" onClick={()=>download(names[tab]+'.csv',rows()[tab])}><Download/>CSV</button>}</div></div>
+ {tab===0?<>
+ {r.stages.length>1&&<div className="stageindex"><span>Jump to</span>{r.stages.map(v=><button key={v.number} className="bare" onClick={()=>{fold({...folded,[v.number]:false});requestAnimationFrame(()=>document.getElementById('stage-'+v.number)?.scrollIntoView({block:'start'}))}}>{v.display}. {stageName(v)}</button>)}<button className="bare" onClick={()=>fold(Object.fromEntries(r.stages.map(s=>[s.number,!anyClosed])))}>{anyClosed?'Expand all':'Collapse all'}</button></div>}
  {r.stages.map(s=><div key={s.number} id={'stage-'+s.number}>
- <button className="stage row bare" aria-expanded={!folded[s.number]} onClick={()=>fold({...folded,[s.number]:!folded[s.number]})}><span>{folded[s.number]?<ChevronRight/>:<ChevronDown/>}<strong>Stage {s.display}</strong><i/> {stageName(s)} <span className="muted">({s.jobs.length})</span></span><span>{s.targetDays>0?'Target '+duration(s.targetDays*86400)+' · ':''}{s.waves>1?s.jobs.reduce((n,j)=>n+j.slots,0)+' jobs · '+s.waves+' batches · ':''}{s.manufacturing>0&&s.manufacturing+" M "}{s.reaction>0&&s.reaction+" R "}slots · {s.fee==null?"—":isk(s.fee)} ISK <i/> <Clock3/>{duration(s.seconds)}</span></button>
- {!folded[s.number]&&<JobTable {...{s,db}} jobSort={stageSort[s.number]||[null,1]} sortJobs={sort=>setStageSort(prev=>({...prev,[s.number]:sort}))}/>}</div>)}
+ <button className="stage row bare" aria-expanded={folded[s.number]===false} onClick={()=>fold({...folded,[s.number]:folded[s.number]===false})}><span>{folded[s.number]===false?<ChevronDown/>:<ChevronRight/>}<strong>Stage {s.display}</strong><i/> {stageName(s)} <span className="muted">({s.jobs.length})</span></span><span className="stage-summary"><span title="Job slots"><ListChecks aria-hidden="true"/>{batchSlots(s,fmt)}</span><i/><span title="Job cost"><Coins aria-hidden="true"/>{s.fee==null?'—':isk(s.fee)+' ISK'}</span><i/><span title="Duration"><Clock3 aria-hidden="true"/>{duration(s.seconds)}</span></span></button>
+ {folded[s.number]===false&&<JobTable {...{s,db}} jobSort={stageSort[s.number]||[null,1]} sortJobs={sort=>setStageSort(prev=>({...prev,[s.number]:sort}))}/>}</div>)}
 
  </>:tab===1?<><div className="row strip"><div className="actions"><select aria-label="Order type" value={c.side} onChange={e=>config({side:e.target.value})}><option value="sell">Lowest sell</option><option value="buy">Highest buy</option></select>{<button className="bare" disabled={busy} onClick={()=>refresh(tick+1)}><RefreshCw className={busy?'spin':''}/>{busy?'Updating…':'Refresh'}</button>}</div><span>{fmt(shopping.reduce((x,j)=>x+j.volume,0))} m³</span></div>
- <div className="source">{markets[c.market]} {timestamps.length>0&&' · Oldest quote '+new Date(timestamps[0]).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})+' UTC'}{fail&&' · Refresh failed. Showing available cached prices.'} {missing>0&&<span className="warn">{missing} unpriced · excluded from total</span>}</div>
+ <div className="source">{markets[c.market]} {timestamps.length>0&&' · Oldest quote '+new Date(timestamps[0]).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})+' UTC'}{fail&&' · Refresh failed. Showing available cached prices.'} {missing>0&&<span className="warn">{missing} unpriced · total unavailable</span>}</div>
 
  <div className="scroll"><table className="shopping"><thead><tr>
- {Object.entries({name:'Material',gross:'Required',volume:'Total volume (m³)',qty:'To buy',unit:'ISK / unit',estimated:'Estimated ISK'}).map(([key,title])=>{
-  const active=sortShopping[0]===key,asc=sortShopping[1]===1
-  return <th key={key} aria-sort={active?(asc?'ascending':'descending'):'none'}><button className="bare" onClick={()=>setShoppingSort([key,active&&asc?-1:1])}>{title}{active&&(asc?' ▲':' ▼')}</button></th>
- })}
- </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id} sub={j.keep?'Reserve '+fmt(j.keep):''}/></td><td>{fmt(j.gross)}</td><td>{j.volume.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td className="accent">{fmt(j.qty)}</td><td>{fmt(j.unit)}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
- {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:extra.length?<div className="scroll"><table><thead><tr><th>Product</th><th>Units required</th><th>Units produced</th><th>Surplus units</th></tr></thead><tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td>{fmt(j.qty)}</td><td>{fmt(j.made)}</td><td className="accent">+{fmt(j.spare)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}
+ <SortHeaders columns={{name:'Material',gross:'Required',volume:'Total volume (m³)',qty:'To buy',unit:'ISK / unit',estimated:'Estimated ISK'}} sort={sortShopping} change={setShoppingSort}/>
+ </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id} sub={j.keep?'Reserve '+fmt(j.keep):''}/></td><td>{fmt(j.gross)}</td><td>{j.volume.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td className="accent">{fmt(j.qty)}</td><td>{fmt(j.unit)}{savedInput(j)&&<small> Saved</small>}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
+ {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:extra.length?<div className="scroll"><table><thead><tr><SortHeaders columns={{name:'Product',qty:'Units required',made:'Units produced',spare:'Surplus units',price:'Price (ISK)'}} sort={surplusSort} change={setSurplusSort}/></tr></thead><tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td>{fmt(j.qty)}</td><td>{fmt(j.made)}</td><td className="accent">+{fmt(j.spare)}</td><td title={j.unit==null?'Quote unavailable':fmt(j.unit)+' ISK per unit'}>{fmt(j.price)}{savedSale(j)&&<small> Saved</small>}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}
  </section></>:null}
  </>}
- <footer><a href="#top">Back to top</a><span><b>Foundry 1.0.2</b> · Written by G, ideation by Scarbooof</span><span>{p.demo&&!view?'Example plan · ':''}{dirty?'Settings draft · unsaved':'Saved in this browser'}</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
+ <footer><a href="#top">Back to top</a><span><b>Foundry 1.0.4</b> · Last updated <time dateTime="2026-12-18">18 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
  </main>
  {modal&&<Modal title={modal} close={close}>
  {issue&&<p className="warn" role="alert">{issue}</p>}
@@ -395,10 +385,8 @@ function Planner(){
  <p>Materials · {markets[incoming.values.market]} {incoming.values.side}<br/>Products · {markets[incoming.values.saleMarket]} {incoming.values.saleSide}</p>
  {dirty&&<p className="warn">Loading replaces the current unsaved draft.</p>}
  <div className="actions end"><button className="primary" onClick={()=>{setDraft(incoming.values);setFileName(incoming.name);report('');close();window.scrollTo(0,0)}}>Load draft</button></div></>:
- modal==='Slot capacity'?<SlotEditor c={c} submit={submitSettings}><p>Jobs share slots within each stage. A stage starts another batch only when its jobs exceed the available slots. This assumes inputs are ready, including those produced in the same stage. Only populated stages are numbered. The target is the average reaction work per available slot. Jobs can finish earlier. For each activity, free slots go to the longest job that can finish sooner. Explicit runs per blueprint copy stay together. Slots can remain idle when they cannot shorten any job.</p><p>Every slot runs the same whole number of runs for its product. Extra output and material rounding per job are carried into all earlier stages. Prepare in-house fuel blocks before starting reactions that need them.</p></SlotEditor>:
- modal==='Total duration'?<QueueTimes r={r}/>:
- modal==='Planned runs'?<><p>{fmt(r.total-r.extra)} required runs + {fmt(r.extra)} extra runs from even splits.</p>{r.stages.map((s,k)=><p className="row" key={k}>Stage {s.display} · {stageName(s)} <b>{fmt(s.jobs.reduce((n,j)=>n+j.total,0))} runs</b></p>)}</>:
- modal==='Copy text'?<textarea autoFocus onFocus={e=>e.target.select()} readOnly value={text}/>:modal==='Reset config'?<><p>Load defaults into the draft? This resets production stages, structures, slot counts, prices and sourcing. Submit to save these changes.</p><button className="primary" onClick={()=>{setDraft({...defaults,...profile});setFileName('');report('');close()}}>Restore defaults</button></>:
+ modal==='Sales estimates'?<Sales {...{db,summary,c,config,copy,savedSale}}/>:
+ modal==='Copy text'?<textarea autoFocus onFocus={e=>e.target.select()} readOnly value={text}/>:modal==='Reset config'?<><p>Load defaults into the draft? This resets production stages, structures, slot counts, prices and sourcing. Submit to save these changes.</p><button className="primary" onClick={()=>{setDraft(loadout);setFileName('');report('');close()}}>Restore defaults</button></>:
  null}
 
 
@@ -407,17 +395,32 @@ function Planner(){
  {notice&&<div className="toast" role="status">{notice}</div>}
  </>
 }
-function QueueTimes({r}){
- const cell=seconds=>seconds?duration(seconds):'—'
+function Sales({db,summary,c,config,copy,savedSale}){
+ const headers=['Product','Amount','Unit price (ISK)','Total price (ISK)','Volume (m³)']
+ const rows=summary.outputs
+ function copySales(){
+  const lines=rows.map(x=>[db[x.id].name,x.qty,x.unit??'',x.total??'',+x.volume.toFixed(6)])
+  copy([headers,...lines].map(line=>line.join('\t')).join('\n'))
+ }
  return <>
- <p className="row">Total duration <b>{duration(r.seconds)}</b></p>
- <div className="scroll"><table><thead><tr><th>Stage</th><th>Manufacturing</th><th>Reactions</th></tr></thead>
- <tbody>{r.stages.map((s,k)=><tr key={k}><td>{s.display}. {stageName(s)}</td><td>{cell(s.times.manufacturing)}</td><td>{cell(s.times.reaction)}</td></tr>)}</tbody>
- <tfoot><tr><th>Queue total</th><th>{cell(r.queues.manufacturing)}</th><th>{cell(r.queues.reaction)}</th></tr></tfoot></table></div>
- <p>Both queues can run together. The longer queue sets the total. This assumes inputs are ready when needed. Waiting for materials, hauling and installation delays can extend the first batch.</p>
- </>
+ <div className="row"><span>{markets[c.saleMarket]} · {c.saleSide==='sell'?'lowest ask':'highest bid'}</span>
+ <div className="actions">{Object.values(c.salePrices).some(Boolean)&&<button onClick={()=>config({salePrices:{}})}>Clear sale overrides</button>}
+ <button onClick={copySales}>Copy</button></div></div>
+ <div className="scroll"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{rows.map(x=><tr key={x.id}><td><Item db={db} id={x.id}/></td><td>{fmt(x.qty)}</td>
+ <td><Num className={'num price '+(c.salePrices[x.id]?'pinned':'')} nullable decimal min={.01} max={1e15} label={db[x.id].name+' sale price'} value={c.salePrices[x.id]} placeholder={fmt(x.unit)} onChange={v=>config({salePrices:{...c.salePrices,[x.id]:v}})}/>{c.salePrices[x.id]==null&&savedSale(x)&&<small>Saved</small>}</td>
+ <td>{fmt(x.total)}</td><td>{x.volume.toLocaleString('en-US',{maximumFractionDigits:6})}</td></tr>)}</tbody>
+ <tfoot><tr><th>Before fees</th><td/><td/><td>{fmt(summary.gross)}</td><td>{fmt(rows.reduce((n,x)=>n+x.volume,0))}</td></tr></tfoot></table></div></>
 }
 function stageName(s){return s.name}
+function SortHeaders({columns,sort,change}){
+ return Object.entries(columns).map(([key,label])=>{
+  const active=sort[0]===key,asc=sort[1]===1
+  return <th key={key} aria-sort={active?(asc?'ascending':'descending'):'none'}>
+   <button className="bare" onClick={()=>change([key,active&&asc?-1:1])}>{label}{active&&(asc?' ▲':' ▼')}</button>
+  </th>
+ })
+}
 function JobTable({s,db,jobSort,sortJobs}){
  const [limit,showMore]=useState(50)
  const batches=[]
@@ -425,14 +428,9 @@ function JobTable({s,db,jobSort,sortJobs}){
   batches.push(b)
   if(batches.length===limit)break
  }
- const columns={name:'Product',need:'Required runs',slots:'Slots',runs:'Runs / slot',total:'Planned runs',extra:'Extra runs',duration:'Duration',cost:'Job cost (ISK)'}
+ const columns={name:'Product',need:'Required runs',total:'Planned runs',extra:'Extra runs',slots:'Slots',runs:'Runs / slot',duration:'Duration',cost:'Job cost (ISK)'}
  return <div className="scroll"><table className="jobs"><thead><tr>
- {Object.entries(columns).map(([key,label])=>{
-  const active=key===jobSort[0],asc=jobSort[1]===1
-  return <th key={key} aria-sort={active?(asc?'ascending':'descending'):'none'}>
-   <button className="bare" onClick={()=>sortJobs([key,active&&asc?-1:1])}>{label}{active&&(asc?' ▲':' ▼')}</button>
-  </th>
- })}
+ <SortHeaders columns={columns} sort={jobSort} change={sortJobs}/>
  </tr></thead>
  {batches.map(b=><tbody key={b.number}>
   {s.waves>1&&<tr className="batch"><th scope="rowgroup" colSpan={8}>Batch {b.number} · {s.kind==='mixed'?['manufacturing','reaction'].map(kind=>b.rows.reduce((n,j)=>n+(j.kind===kind?j.slots:0),0)+(kind==='reaction'?' R':' M')).join(' / '):fmt(b.slots)} {b.slots===1?'slot':'slots'} · {duration(b.seconds)}</th></tr>}
@@ -445,14 +443,9 @@ function Job({j,db,mixed}){
 
  const blueprint=j.kind==='manufacturing'?((j.eff.bpc?j.eff.bpc.decryptor+' · ':'')+j.eff.me+' ME / '+j.eff.te+' TE'):''
  return <tr><td className="job"><Item db={db} id={j.id} sub={blueprint||(mixed?"Reaction":"")}/></td>
- <td>{fmt(j.need)}</td><td>{fmt(j.slots)}</td><td>{fmt(j.runs)}</td><td>{fmt(j.total)}</td>
+ <td>{fmt(j.need)}</td><td>{fmt(j.total)}</td>
  <td className={j.total>j.need?'accent':'muted'}>{j.total>j.need?'+'+fmt(j.total-j.need):'—'}</td>
- <td>{duration(j.duration)}</td><td>{fmt(j.cost)}</td></tr>
-}
-function SlotEditor({c,submit,children}){
- const [values,setValues]=useState(c)
- return <><Capacity c={values} config={patch=>setValues(prev=>({...prev,...patch}))}/>{children}
- <div className="actions end"><button className="primary" onClick={()=>submit(values)}>Submit</button></div></>
+ <td>{fmt(j.slots)}</td><td>{fmt(j.runs)}</td><td>{duration(j.duration)}</td><td>{fmt(j.cost)}</td></tr>
 }
 function Capacity({c,config}){
  return <><div className="fields">{['manufacturing','reaction'].map(k=><Field key={k} label={k==='reaction'?'Reaction slots':'Manufacturing slots'} max={10000} value={c[k]} onChange={n=>config({[k]:n})}/>)}</div><p>Each activity balances its own jobs. Set a capacity to 1 to run those jobs sequentially. Explicit orders and blueprint limits can require multiple batches.</p></>

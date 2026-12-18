@@ -200,10 +200,10 @@ test('Purchase and sale quotes use independent stations and sides, missing price
  const p={targets:{587:2}},r={shopping:[{id:34,qty:10}],fees:50}
  const cache={[JITA]:{34:{buy:3,sell:5},587:{buy:400,sell:600}},[CJ]:{34:{buy:6,sell:7},587:{buy:700,sell:800}}}
  const c={...defaults,market:JITA,side:'buy',saleMarket:CJ,saleSide:'sell'}
- assert.equal(estimates(p,catalog,{...c,prices:{34:111}},r,cache).materials,30)
+ assert.equal(estimates(p,catalog,{...c,prices:{34:111}},r,cache).materials,30.6)
  const a=estimates(p,catalog,c,r,cache)
- assert.deepEqual([a.materials,a.sales,a.net],[30,1514,1434])
- assert.equal(estimates(p,catalog,{...c,side:'sell',saleSide:'buy'},r,cache).net,1224.75)
+ assert.deepEqual([a.materials,a.sales,a.net],[30.6,1514,1433.4])
+ assert.equal(estimates(p,catalog,{...c,side:'sell',saleSide:'buy'},r,cache).net,1252.75)
  assert.equal(estimates(p,catalog,c,r,{[JITA]:cache[JITA]}).net,null)
 })
 
@@ -279,7 +279,7 @@ const industryExample=()=>({
   {id:'moon',name:'Reaction',hull:'Tatara',security:1,rigs:['46497','',''],tax:.25}
  ],
  assign:{'Advanced Medium Ship':'yard',Composite:'moon',Hybrid:'auto'},
- mSkill:18,rSkill:12,mTax:1.25,rTax:.5,mIndex:4,rIndex:3,scc:4,
+ mSkill:18,rSkill:12,mTax:1.25,mIndex:4,rIndex:3,scc:4,
  sourcing:{587:'build',16670:'buy'},market:JITA,side:'buy',saleMarket:CJ,saleSide:'sell',
  salePrices:{12005:144000000}
 })
@@ -584,10 +584,10 @@ test('Shopping volume uses remaining purchases and numeric sorting keeps missing
 test('Sales tax defaults for old settings, supports zero, and is deducted once on target units',()=>{
  const file=JSON.parse(writeSettings(industryExample(),catalog))
  delete file.settings.saleTax
- assert.equal(readSettings(JSON.stringify(file),catalog).saleTax,5.375)
+ assert.equal(readSettings(JSON.stringify(file),catalog).saleTax,3.375)
  const p={targets:{587:2}},r={fees:30,shopping:[]}
  for(const [saleTax,sales] of [[5.375,94625],[0,100000],[100,0]]){
-  const result=estimates(p,catalog,{...defaults,saleTax,salePrices:{587:50000}},r,{})
+  const result=estimates(p,catalog,{...defaults,saleTax,brokerFee:0,salePrices:{587:50000}},r,{})
   assert.deepEqual([result.sales,result.outputs[0].proceeds,result.net],[sales,sales,sales-30])
  }
  for(const saleTax of [-1,101])assert.throws(()=>validateSettings({...defaults,saleTax},catalog))

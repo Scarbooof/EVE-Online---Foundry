@@ -1,0 +1,205 @@
+{
+  "stages": [
+    {
+      "name": "Composite reactions",
+      "types": [
+        "composite"
+      ]
+    },
+    {
+      "name": "Biochemical and Molecular-Forged reactions",
+      "types": [
+        "biochemical",
+        "molecular"
+      ]
+    },
+    {
+      "name": "Polymer reactions",
+      "types": [
+        "polymer"
+      ]
+    },
+    {
+      "name": "T2 and T3 components",
+      "types": [
+        "advanced",
+        "cap2Parts",
+        "t3Parts"
+      ]
+    },
+    {
+      "name": "T1 cap components",
+      "types": [
+        "capitalParts"
+      ]
+    },
+    {
+      "name": "T1 ships, modules and R.A.M.",
+      "types": [
+        "sub1",
+        "equipment",
+        "ammo1",
+        "drone1",
+        "ram",
+        "fuel",
+        "capital1",
+        "super",
+        "structure",
+        "intermediate"
+      ]
+    },
+    {
+      "name": "T2 and T3 ships and modules",
+      "types": [
+        "sub2",
+        "module",
+        "ammo2",
+        "drone2",
+        "t3",
+        "capital2"
+      ]
+    }
+  ],
+  "saleTax": 3.375,
+  "blackTheme": false,
+  "manufacturing": 10,
+  "reaction": 10,
+  "facilities": [
+    {
+      "id": "c1ef49d2-39e9-4bc9-a6c5-92adbb6cc247",
+      "name": "Everything Sotiyo",
+      "hull": "Sotiyo",
+      "security": 2,
+      "rigs": [
+        "37181",
+        "43705",
+        "37178"
+      ]
+    },
+    {
+      "id": "70aaab3d-c9bd-4ae6-86d3-1fdc7de34045",
+      "name": "Small",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43854",
+        "43857",
+        "37162"
+      ]
+    },
+    {
+      "id": "16c830e3-114e-4189-b85f-00ef1db5605a",
+      "name": "Medium",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43859",
+        "43861",
+        "37146"
+      ]
+    },
+    {
+      "id": "4f49977d-dc01-4e0a-9180-54db9813da1c",
+      "name": "Large",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43864",
+        "43863",
+        "43732"
+      ]
+    },
+    {
+      "id": "abb3e01c-cc3a-44f3-b7bf-772a4b22bacb",
+      "name": "T1 Capital",
+      "hull": "Azbel",
+      "security": 2,
+      "rigs": [
+        "43718",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "25e6c84d-b31a-4c26-8abd-2ef0c33f9776",
+      "name": "Equipment/Drone",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43921",
+        "37157",
+        "37160"
+      ]
+    },
+    {
+      "id": "de786ad8-5222-496e-ba76-687b312f191c",
+      "name": "Ammo/Structure",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "37159",
+        "43874",
+        "43876"
+      ]
+    },
+    {
+      "id": "d869de5e-5bac-4353-a134-26a9d16545f3",
+      "name": "Advanced Component",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43866",
+        "43868",
+        ""
+      ]
+    },
+    {
+      "id": "a6561ff6-0ba3-4dfb-a159-631f52ce12a9",
+      "name": "Capital Component",
+      "hull": "Raitaru",
+      "security": 2,
+      "rigs": [
+        "43871",
+        "43873",
+        ""
+      ]
+    },
+    {
+      "id": "47a18a0d-f008-4552-9eb0-f967cb2d7a50",
+      "name": "Composite",
+      "hull": "Tatara",
+      "security": 2,
+      "rigs": [
+        "46496",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "246fa78a-bb2e-4e30-80cf-bc10fb343932",
+      "name": "Hybrid",
+      "hull": "Athanor",
+      "security": 2,
+      "rigs": [
+        "46495",
+        "46491",
+        "46488"
+      ]
+    }
+  ],
+  "assign": {},
+  "mTax": 1,
+  "mIndex": 3,
+  "rIndex": 3,
+  "scc": 4,
+  "mSkill": 35,
+  "rSkill": 20,
+  "buyTypes": [],
+  "sourcing": {},
+  "market": "60003760",
+  "saleMarket": "1049588174021",
+  "side": "buy",
+  "saleSide": "sell",
+  "salePrices": {},
+  "brokerFee": 2
+}

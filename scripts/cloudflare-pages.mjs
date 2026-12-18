@@ -26,6 +26,6 @@ await bundle(`
 await writeFile(resolve(out,'_routes.json'),JSON.stringify({version:1,include:['/api/market'],exclude:[]}))
 await writeFile(resolve(out,'index.html'),`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Foundry 1.0.2 · EVE Industry Planner</title><link rel="icon" href="/favicon.svg">
+<title>Foundry 1.0.4 · EVE Industry Planner</title><link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/foundry.css"></head>
 <body><div id="app"></div><script type="module" src="/foundry.js"></script></body></html>`)

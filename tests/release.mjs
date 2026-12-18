@@ -29,10 +29,11 @@ test('Legacy settings map to 24-type sourcing without losing exceptions',()=>{
  assert.deepEqual(migrated.buyTypes,['sub1','fuel','ram','capitalParts','cap2Parts','advanced','molecular','polymer'])
  assert.equal(migrated.sourcing[587],'build')
 })
+import loadout from '../lib/loadout.json' with {type:'json'}
 const setups=[
- {...profile},
+ {...profile},loadout,
  {buyTypes:sourcingTypes,manufacturing:1,reaction:1,saleTax:0},
- {buyTypes:[],manufacturing:7,reaction:4,mSkill:20,rSkill:12,mTax:1,rTax:2,mIndex:2.1,rIndex:4.2,
+ {buyTypes:[],manufacturing:7,reaction:4,mSkill:20,rSkill:12,mTax:1,mIndex:2.1,rIndex:4.2,
   facilities:[{id:'m',hull:'Sotiyo',security:2,rigs:['43704','','']},{id:'r',hull:'Tatara',security:1,rigs:['46497','','']}]}]
 for(const [index,config] of setups.entries())test('Catalog balance and batch accounting for '+ids.length+' recipes, setup '+index,()=>{
  const c={...defaults,...config}
@@ -60,14 +61,108 @@ for(const [index,config] of setups.entries())test('Catalog balance and batch acc
    for(const [i,n] of balance)assert.equal(n,0,db[i].name)
    const totals={manufacturing:0,reaction:0}
    for(const s of r.stages){
-    const kind=s.jobs[0].kind
     for(const batch of scheduleBatches(s,['name',1])){
-     assert.ok(batch.slots<=c[kind]&&batch.slots>0)
-     totals[kind]+=Math.max(...batch.rows.map(j=>j.duration))
+     assert.ok(batch.slots>0)
+     for(const kind of Object.keys(totals)){
+      const rows=batch.rows.filter(j=>j.kind===kind)
+      assert.ok(rows.reduce((n,j)=>n+j.slots,0)<=c[kind])
+      totals[kind]+=Math.max(0,...rows.map(j=>j.duration))
+     }
     }
    }
+   for(const k of Object.keys(totals))assert.ok(Math.abs(r.queues[k]-totals[k])<.001)
    assert.ok(Math.abs(r.seconds-Math.max(...Object.values(totals)))<0.001)
    if(r.fees!=null)assert.equal(r.fees,r.jobs.reduce((n,j)=>n+j.fee.total,0))
   }catch(e){throw Error(id+' '+db[id].name+' '+e.message,{cause:e})}
  }
+})
+
+import {appendOrders,batchSlots} from '../lib/plan.mjs'
+import {estimates,CJ,JITA} from '../lib/pricing.mjs'
+import {comparisonRow} from '../lib/comparison.mjs'
+
+test('Default structure order, draft persistence and mixed batch counts',()=>{
+ assert.deepEqual(loadout.facilities.map(f=>f.name),['Everything Sotiyo','Small','Medium','Large','T1 Capital','Equipment/Drone','Ammo/Structure','Advanced Component','Capital Component','Composite','Hybrid'])
+ assert.deepEqual(readSettings(writeSettings(loadout,db),db),loadout)
+ const inputs=appendOrders(empty(),'Ishtar,2,Accelerant,23\nTengu,10,None,Malfunctioning,12\nRagnarok,25',db)
+ const r=plan(db,{...empty(),...inputs},loadout)
+ const mixed=r.stages.find(s=>s.kind==='mixed')
+ assert.ok(mixed)
+ for(const stage of r.stages){
+  const expected=[]
+  for(const kind of ['reaction','manufacturing']){
+   for(const batch of scheduleBatches(stage,[null,1])){
+    const count=batch.rows.reduce((n,row)=>n+(row.kind===kind?row.slots:0),0)
+    if(count)expected.push('('+count+(kind==='reaction'?' R)':' M)'))
+   }
+  }
+  assert.equal(batchSlots(stage),expected.join(' + '))
+ }
+})
+
+test('Both market stations and sides charge fees once, excluding freight and surplus from profit',()=>{
+ const p={targets:{587:2}},r={fees:100,shopping:[{id:34,qty:3}],surplus:[{id:35,spare:4}]}
+ for(const [market,saleMarket] of [[JITA,CJ],[CJ,JITA]]){
+  const q={buy:10000,sell:12000}
+  const cache={[market]:{34:q},[saleMarket]:{587:q,35:q}}
+  for(const side of ['buy','sell'])for(const saleSide of ['buy','sell']){
+   const c={...loadout,side,saleSide,market,saleMarket}
+   const a=estimates(p,db,c,r,cache)
+   assert.equal(a.materials,side==='buy'?30600:36000)
+   assert.equal(a.sales,saleSide==='buy'?19325:22710)
+   assert.equal(a.net,a.sales-a.materials-100)
+   assert.equal(a.surplus,q[saleSide]*4)
+   assert.equal(a.outputs[0].volume,db[587].vol*2)
+   assert.equal(a.outputs[0].total,a.gross)
+   const quotes={[CJ]:{34:q},[JITA]:{34:q}}
+   const row=comparisonRow({id:34,volume:2},quotes,700,3,side,saleSide,c,'broker')
+   assert.equal(row.local,a.materials/3)
+   assert.equal(row.delivered,(saleSide==='buy'?10200:12000)+1400)
+   const raw=comparisonRow({id:34,volume:2},quotes,700,3,side,saleSide,c,'none')
+   assert.equal(raw.jita,q[saleSide])
+   assert.equal(raw.local,q[side])
+  }
+  delete cache[saleMarket][35]
+  const a=estimates(p,db,{...loadout,market,saleMarket},r,cache)
+  assert.equal(a.surplus,null)
+  assert.equal(a.missingSurplus,1)
+  assert.ok(Number.isFinite(a.net))
+ }
+})
+test('Legacy combined fees and different reaction taxes migrate without changing existing refinery costs',()=>{
+ const old={...loadout,rTax:2,saleTax:6}
+ delete old.brokerFee
+ const c=readSettings(JSON.stringify({format:'foundry-industry-settings',version:6,settings:old}),db)
+ assert.equal(c.saleTax+c.brokerFee,6)
+ assert.equal(c.facilities.at(-1).tax,2)
+ assert.equal(c.mTax,1)
+})
+
+import {summaryISK,sortedSurplus} from '../lib/pricing.mjs'
+test('Summary rounds only displayed ISK and scales negative profits and large values',()=>{
+ assert.equal(summaryISK(1937287409),'1,937,287,409 ISK (1.937 Bil)')
+ assert.equal(summaryISK(-2300000.52),'-2,300,001 ISK (-2.300 Mil)')
+ assert.equal(summaryISK(1e12),'1,000,000,000,000 ISK (1.000 Tril)')
+ assert.equal(summaryISK(123.5),'124 ISK')
+ assert.equal(summaryISK(null),'—')
+})
+test('Surplus sorts both ways without reordering the schedule',()=>{
+ const rows=[{name:'Z',qty:2,made:20,spare:18},{name:'A',qty:10,made:12,spare:2}]
+ for(const key of ['name','qty','made','spare']){
+  const first=key==='qty'?'Z':'A'
+  assert.equal(sortedSurplus(rows,[key,1])[0].name,first)
+  assert.equal(sortedSurplus(rows,[key,-1])[1].name,first)
+ }
+ assert.equal(rows[0].name,'Z')
+})
+test('Surplus row prices use spare units at the selected market and missing prices sort last',()=>{
+ const c={...loadout,saleMarket:JITA,saleSide:'buy'}
+ const cache={[JITA]:{34:{buy:3,sell:7},35:{buy:4}},[CJ]:{34:{buy:6}}}
+ const surplus=[{id:34,spare:2},{id:35,spare:4}]
+ const calc=()=>estimates({targets:{}},db,c,{shopping:[],surplus,fees:0},cache)
+ assert.equal(calc().surplus,22)
+ surplus.push({id:36,spare:1})
+ const {surplusRows}=calc()
+ assert.deepEqual(sortedSurplus(surplusRows,['price',1]).map(j=>j.price),[6,16,null])
+ assert.deepEqual(sortedSurplus(surplusRows,['price',-1]).map(j=>j.price),[16,6,null])
 })
