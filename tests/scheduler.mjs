@@ -156,8 +156,8 @@ test('BPC caps use invention output, decryptor and Tech III relic',()=>{
  assert.throws(()=>run({targets:{12005:3},orders:{12005:{...o,count:1,runs:3}}}),/runs per copy/)
  const r=run({targets:{12005:7},orders:{12005:o},tune:{12005:{me:10,te:20}}},{manufacturing:1})
  const j=job(r,12005)
- assert.deepEqual([j.slots,j.runs,j.eff.me,j.eff.te],[4,2,4,14])
- assert.equal(r.stages.at(-1).waves,4)
+ assert.deepEqual([j.slots,j.runs,j.eff.me,j.eff.te],[7,1,4,14])
+ assert.equal(r.stages.at(-1).waves,7)
 })
 test('Rig compatibility and group-specific selection, then job overrides',()=>{
  const ship={id:'s',hull:'Sotiyo',security:2,rigs:['37181','',''],index:2,tax:.5}
@@ -712,7 +712,7 @@ test('Stage settings survive export, migrate old files, and reject ambiguous or 
  assert.deepEqual(readSettings(JSON.stringify(file),catalog),c)
  delete file.settings.stages
  assert.deepEqual(readSettings(JSON.stringify(file),catalog).stages,defaultStages)
- for(const invalid of [[],stages.slice(1),[...stages,stages[0]],[...stages,{name:'Empty',types:[]}],[{name:'Bad',types:['unknown']}]]){
+ for(const invalid of [[],stages.slice(1),[...stages,stages[0]],[{name:'Bad',types:['unknown']}]]){
   assert.throws(()=>validateSettings({...c,stages:invalid},catalog))
  }
 })

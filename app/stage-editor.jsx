@@ -1,50 +1,61 @@
-import {ArrowUp,ArrowDown,Plus,Trash2,X} from 'lucide-react'
-import {defaultStages,productionTypes} from '../lib/stages.mjs'
+import {useState} from 'react'
+import {Plus,Trash2,GripVertical} from 'lucide-react'
+import {defaultStages,productionTypes,moveProductionType,reorderStage} from '../lib/stages.mjs'
 
-const keys=Object.keys(productionTypes)
+const count=Object.keys(productionTypes).length
 export default function StageEditor({stages,config}){
- const owners=new Map(stages.flatMap((s,i)=>s.types.map(type=>[type,i])))
- const missing=keys.filter(type=>!owners.has(type))
- const save=next=>config({stages:next})
- function moveType(type,destination){
-  save(stages.map((s,i)=>({...s,types:i===destination?[...s.types,type]:s.types.filter(k=>k!==type)})))
+ const [selected,select]=useState(null),[drag,setDrag]=useState(null),[over,highlight]=useState(null)
+ function end(){setDrag(null);highlight(null)}
+ function save(next){end();select(null);if(next!==stages)config({stages:next})}
+ function start(e,item){
+  e.dataTransfer.effectAllowed='move'
+  e.dataTransfer.setData('text/plain',item.type?productionTypes[item.type]:stages[item.index].name)
+  select(null);setDrag(item)
  }
- function moveStage(i,to){
-  const next=stages.slice()
-  next.splice(to,0,...next.splice(i,1))
-  save(next)
+ function drop(e,i){
+  if(!drag)return
+  e.preventDefault()
+  save(drag.type?moveProductionType(stages,drag.type,i):reorderStage(stages,drag.index,i))
  }
  function add(){
   save([...stages,{name:'Stage '+(stages.length+1),types:[]}])
   requestAnimationFrame(()=>document.getElementById('stage-name-'+stages.length)?.select())
  }
- return <section className="card stage-editor">
+ return <section className="card stage-editor" onKeyDown={e=>{if(e.key==='Escape'){end();select(null)}}}>
   <h2 className="row"><span>Production stages</span><span className="actions">
    <button className="bare" onClick={()=>save(defaultStages)}>Restore eight defaults</button>
-   <button disabled={stages.length>=keys.length} onClick={add}><Plus/>Add stage</button>
+   <button disabled={stages.length>=count} onClick={add}><Plus/>Add stage</button>
   </span></h2>
   <div className="stage-status" role="status">
-   {missing.length>0?<strong className="warn">Unassigned · {missing.map(k=>productionTypes[k]).join(', ')}</strong>:<span>All {keys.length} types assigned</span>}
-   {stages.some(s=>!s.types.length)&&<span className="warn">Assign a type to each empty stage or remove it before submitting.</span>}
+   {selected?<><span>Move {productionTypes[selected]} to a stage</span><button onClick={()=>select(null)}>Cancel</button></>:<span>Drag a type to another stage or select it to move it.</span>}
+   <span>{count} types assigned</span>
   </div>
   {stages.map((s,i)=>{
    const label='stage '+(i+1)
-   return <div className="stage-edit" key={i}>
-    <strong>{i+1}</strong>
-    <input id={'stage-name-'+i} aria-label={'Name of '+label} value={s.name} maxLength={80} placeholder="Stage name" onChange={e=>save(stages.map((v,n)=>n===i?{...v,name:e.target.value}:v))}/>
+   return <div className={'stage-edit'+(over===i?' drop-target':'')} key={i}
+    onDragOver={e=>{if(drag){e.preventDefault();e.dataTransfer.dropEffect='move';highlight(i)}}}
+    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))highlight(null)}}
+    onDrop={e=>drop(e,i)} onDragEnd={end}>
+    <strong draggable tabIndex={0} onDragStart={e=>start(e,{index:i})}
+     title="Drag to reorder stage or use Alt + ↑ / ↓"
+     onKeyDown={e=>{
+      if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return
+      e.preventDefault()
+      const to=i+(e.key==='ArrowUp'?-1:1)
+      if(!stages[to])return
+      const target=e.currentTarget.closest('.stage-editor').querySelectorAll('strong[draggable]')[to]
+      save(reorderStage(stages,i,to))
+      target?.focus()
+     }}><GripVertical/>{i+1}</strong>
+    <input id={'stage-name-'+i} aria-label={'Name of '+label} value={s.name} maxLength={80} placeholder="Stage name" onChange={e=>config({stages:stages.map((v,n)=>n===i?{...v,name:e.target.value}:v)})}/>
     <div className="stage-types">
-     {s.types.map(k=><button key={k} aria-label={'Remove '+productionTypes[k]+' from '+label} title={'Remove '+productionTypes[k]} onClick={()=>moveType(k,-1)}>{productionTypes[k]} <X/></button>)}
-     {!s.types.length&&<span className="warn">No types assigned</span>}
+     {s.types.map(k=><button key={k} draggable onDragStart={e=>start(e,{type:k})}
+      aria-pressed={selected===k} onClick={()=>select(selected===k?null:k)}><GripVertical/>{productionTypes[k]}</button>)}
+     {selected&&!s.types.includes(selected)?<button className="primary" aria-label={'Move '+productionTypes[selected]+' to '+label+' '+s.name} onClick={()=>save(moveProductionType(stages,selected,i))}>Move here</button>
+       :!s.types.length&&<span className="muted">Drop types here</span>}
     </div>
-    <select aria-label={'Add type to '+label} value="" disabled={s.types.length===keys.length} onChange={e=>moveType(e.target.value,i)}>
-     <option value="" disabled>+ Add type</option>
-     {missing.length>0&&<optgroup label="Unassigned">{missing.map(k=><option key={k} value={k}>{productionTypes[k]}</option>)}</optgroup>}
-     {stages.map((v,n)=>n!==i&&v.types.length>0&&<optgroup key={n} label={'From '+(n+1)+' · '+v.name}>{v.types.map(k=><option key={k} value={k}>{productionTypes[k]}</option>)}</optgroup>)}
-    </select>
     <div className="stage-controls">
-     <button aria-label={'Move '+label+' up'} title="Move up" disabled={!i} onClick={()=>moveStage(i,i-1)}><ArrowUp/></button>
-     <button aria-label={'Move '+label+' down'} title="Move down" disabled={i===stages.length-1} onClick={()=>moveStage(i,i+1)}><ArrowDown/></button>
-     <button aria-label={'Remove '+label} title="Remove stage and unassign its types" disabled={stages.length===1} onClick={()=>save(stages.filter((_,n)=>n!==i))}><Trash2/></button>
+     <button aria-label={'Remove '+label} title={s.types.length?'Move all types out before removing this stage':'Remove empty stage'} disabled={!!s.types.length||stages.length===1} onClick={()=>save(stages.filter((_,n)=>n!==i))}><Trash2/></button>
     </div>
    </div>
   })}

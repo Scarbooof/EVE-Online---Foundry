@@ -1,12 +1,12 @@
 'use client'
 import {useState,useEffect,useMemo,useRef,useSyncExternalStore} from 'react'
 import {Plus,Layers,SlidersHorizontal,ChevronDown,ChevronRight,RotateCcw,Boxes,Package,Trash2,Copy,Check,X,Search,Download,ShoppingCart,Clock3,ListChecks,Coins,TriangleAlert,ChartNoAxesColumn,Warehouse,Box} from 'lucide-react'
-import {balancesHull,productionTypes,sourcingTypes} from '../lib/stages.mjs'
+import {restoreStageDefaults,balancesHull,fixedCopy,productionTypes,sourcingTypes} from '../lib/stages.mjs'
 import StageEditor from "./stage-editor"
 import {batchSlots,scheduleBatches,plan,defaults,empty,example,parseList,parseOrders,orderText} from '../lib/plan.mjs'
 import {MarketChoices,Facilities,Taxes} from './industry'
 import {adjusted,blueprint,decryptors} from '../lib/industry.mjs'
-import {estimates,sortedShopping,purchasePrice,sortedSurplus,summaryISK as money} from '../lib/pricing.mjs'
+import {estimates,sortedShopping,purchasePrice,sortedResults,summaryISK as money} from '../lib/pricing.mjs'
 import Comparison,{useComparison} from './comparison'
 import PriceLink from './price-link'
 import {Overrides} from './item-lists'
@@ -39,7 +39,7 @@ function Modal({title,close,children}){
  useEffect(()=>{const e=ref.current;e.showModal();e.querySelector("textarea, .find input")?.focus();return ()=>e.close()},[])
  return <dialog ref={ref} aria-label={title} onCancel={e=>e.preventDefault()} closedby="none"><section><div className="row"><h2>{title}</h2><button aria-label="Close" className="icon" onClick={close}><X/></button></div>{children}</section></dialog>
 }
-function EntryBox({db,label,data,value,write,rows,remove,children}){
+function EntryBox({db,label,data,value,write,rows,remove,children,warning}){
  const [expanded,setExpanded]=useState(false)
  const box=useRef(null)
  const ids=Object.keys(data).sort((a,b)=>db[a].name.localeCompare(db[b].name))
@@ -61,11 +61,12 @@ function EntryBox({db,label,data,value,write,rows,remove,children}){
  <textarea aria-label={label} spellCheck={false} value={value}
   placeholder={rows?'Paste products or type one per line…\nIshtar,2,Accelerant,10\nTengu,10,None,Malfunctioning,2':'Paste items from EVE or a spreadsheet…\nTritanium\t100000\nPyerite\t25000'}
   onChange={e=>write(e.target.value)} onPaste={paste}/>
+ {warning?.length>0&&<p role="alert" className="orders-alert">{warning.join(' ')}</p>}
  <div className="row foot">
  <div className="actions">{children}<span aria-live="polite">{count} {rows?(count===1?'order':'orders'):(count===1?'item':'items')}</span></div>
  <div className="actions">
  {rows&&<details><summary>Formats</summary><small>Use commas or tabs. Paste to append or select text to replace it.</small>
- <small>Automatic · product, total runs</small><small>Product, runs per job, jobs</small><small>T1 ships automatically balance runs × jobs across slots.</small>
+ <small>Automatic · product, total runs</small><small>Product, runs per job, jobs</small><small>Standard T1 hulls balance automatically. For fixed BPCs, a quantity alone means one run per copy. This includes T2, T3, Navy, pirate, Triglavian, EDENCOM and CONCORD ships.</small>
  <small>Tech I · product, runs, ME, TE, jobs</small><small>Tech II · product, runs, decryptor, jobs</small>
  <small>Tech III · product, runs, decryptor, relic, jobs</small></details>}
  {count>0&&<button className="bare" aria-expanded={expanded} onClick={toggle}>{expanded?'Collapse':'Expand'} list</button>}</div></div>
@@ -120,6 +121,7 @@ function ProductForm({id,db,products,add,changeProduct}){
  {b&&<label className="field">Decryptor<select {...bind('decryptor')}>{Object.keys(decryptors).map(k=><option key={k}>{k}</option>)}</select></label>}
  {b&&v.tech===3&&<label className="field">Relic<select {...bind('relic')}>{Object.keys(v.copies).map(k=><option key={k}>{k}</option>)}</select></label>}
  </div>
+ {fixedCopy(id,db)&&!error&&<p>{o.count} {o.count===1?'copy':'copies'} · {o.runs} {o.runs===1?'run':'runs'} per copy</p>}
  {balancesHull(id,db)&&!error&&<p>{total} total runs · Automatically balanced across manufacturing slots</p>}
  {b&&<p>ME {b.me}% · TE {b.te}% · Maximum {b.cap} {b.cap===1?'run':'runs'} per copy</p>}
  {error?<p className="warn" role="alert">{error}</p>:<p className="order-preview" aria-live="polite"><code>{line}</code></p>}
@@ -136,6 +138,7 @@ export default function Page(){
  return new URLSearchParams(location.search).get('priceLink')==='1'?<PriceLink/>:<Planner/>
 }
 function Planner(){
+ const [saleSort,setSaleSort]=useState([null,1])
  const [surplusSort,setSurplusSort]=useState([null,1])
  const [stageSort,setStageSort]=useState({})
  const [db,setDB]=useState(null),[p,setP]=useState(empty),[c,setC]=useState(loadout),[view,show]=useState(false),[tab,select]=useState(0),[stockTab,st]=useState('stock'),[modal,open]=useState(''),[text,edit]=useState(''),[notice,tell]=useState(''),[sortShopping,setShoppingSort]=useState(['name',1]),[folded,fold]=useState({}),[cache,update]=useState(()=>restoreQuotes(snap)),[tick,refresh]=useState(0),[busy,loading]=useState(false),[fail,failed]=useState(false),[saved,save]=useState({}),[fatal,stop]=useState(false)
@@ -161,12 +164,12 @@ function Planner(){
  if(ctrl.signal.aborted)return
  try{const state=JSON.parse(localStorage.getItem(key));if(state){const previous=state.p
  const untouched=previous?.demo&&JSON.stringify(previous.targets)===JSON.stringify(example().targets)&&!Object.keys(previous.tune||{}).length
- setP(untouched?{...previous,targets:{},orders:{},demo:false}:previous?{...previous,tune:{}}:empty());setC({...defaults,...upgradeHullSettings(state.c),...(state.c.split===false&&state.c.slots?{manufacturing:state.c.slots,reaction:state.c.slots,split:undefined,slots:undefined}:{})});save(state.saved||{});update(restoreQuotes(snap,state.cache))}}catch{}
+ setP(untouched?{...previous,targets:{},orders:{},demo:false}:previous?{...previous,tune:{}}:empty());setC({...defaults,...upgradeHullSettings(state.stageLayoutVersion?state.c:restoreStageDefaults(state.c)),...(state.c.split===false&&state.c.slots?{manufacturing:state.c.slots,reaction:state.c.slots,split:undefined,slots:undefined}:{})});save(state.saved||{});update(restoreQuotes(snap,state.cache))}}catch{}
  setDB(data)
  }).catch(()=>{if(!ctrl.signal.aborted)stop(true)})
  return ()=>ctrl.abort()
  },[])
- useEffect(()=>{if(db)try{localStorage.setItem(key,JSON.stringify({p,c,saved,cache}))}catch{queueMicrotask(()=>toast('Browser storage is full. Changes could not be saved.'))}},[db,p,c,saved,cache])
+ useEffect(()=>{if(db)try{localStorage.setItem(key,JSON.stringify({p,c,saved,cache,stageLayoutVersion:1}))}catch{queueMicrotask(()=>toast('Browser storage is full. Changes could not be saved.'))}},[db,p,c,saved,cache])
  const [ready,submitted]=useState(false),[esi,setEsi]=useState(adjusted)
  const result=useMemo(()=>{
   if(db&&ready)try{return plan(db,p,c,esi.prices)}catch(e){return {error:e.message}}
@@ -236,7 +239,8 @@ function Planner(){
  const price=id=>purchasePrice(cache[c.market]?.[id]?.[c.side]||null,c.side,c)
  const shopping=sortedShopping(r.shopping||[],db,price,sortShopping)
  const summary=estimates(p,db,c,{shopping,fees:r.fees,surplus:r.surplus},cache)
- const extra=sortedSurplus(summary.surplusRows,surplusSort)
+ const sales=sortedResults(summary.outputs.map(j=>({...j,name:db[j.id].name})),saleSort)
+ const extra=sortedResults(summary.surplusRows,surplusSort)
  const unpriced=summary.outputs.filter(x=>!x.unit).length
  const ratesMissing=jobs.some(j=>j.eff.index===0)
  const missing=shopping.filter(j=>!price(j.id)).length
@@ -247,7 +251,7 @@ function Planner(){
  const copyRows=[
  ()=>[['Stage','Batch','Product','Activity','Required runs','Planned runs','Extra runs','Slots','Runs per slot','Output units','Duration seconds','Facility','ME','TE','Runs per BPC limit','Job ISK each','Job ISK total'],...(r.stages||[]).flatMap(s=>Array.from(scheduleBatches(s,stageSort[s.number]||[null,1]),b=>b.rows.map(j=>[s.display,b.number,j.name,j.kind,j.need,j.total,j.total-j.need,j.slots,j.runs,j.made,Math.ceil(j.duration),j.eff.facility,j.eff.me,j.eff.te,j.eff.bpc?.cap,j.fee.per,j.cost])).flat())],
  ()=>shopping.map(j=>[db[j.id].name,j.qty]),
- ()=>[saleHeaders,...summary.outputs.map(j=>[db[j.id].name,j.qty,+j.volume.toFixed(6),j.unit??'',j.total??''])],
+ ()=>[Object.values(saleHeaders),...sales.map(j=>[db[j.id].name,j.qty,+j.volume.toFixed(6),j.unit??'',j.total??''])],
  ()=>[Object.values(surplusHeaders),...extra.map(j=>[j.name,j.spare,+j.volume.toFixed(6),j.unit??'',j.price??''])]
  ]
  async function copy(value){try{await navigator.clipboard.writeText(value);toast('Copied to clipboard')}catch{edit(value);open('Copy text')}}
@@ -266,7 +270,7 @@ function Planner(){
   let values
   try{values=validateSettings(next,db)}
   catch(e){report(e.message);toast(e.message);return}
-  try{localStorage.setItem(key,JSON.stringify({p,c:values,saved,cache}))}
+  try{localStorage.setItem(key,JSON.stringify({p,c:values,saved,cache,stageLayoutVersion:1}))}
   catch{
    const message='Browser storage is full or unavailable. Settings were not applied. Download the draft to keep a copy.'
    report(message);toast(message);return
@@ -304,10 +308,10 @@ function Planner(){
 
 
  const list=Object.keys(p.targets)
- const errors=recognized.bad.slice(0,4)
+ const errors=recognized.bad.slice(0,4),stockErrors=[]
  for(const kind of ['stock','reserve']){
   const parsedStock=kind===stockTab?inventory:parseList(p[kind],db)
-  if(parsedStock.bad.length)errors.push((kind==='stock'?'On hand':'Reserve')+' · Check '+parsedStock.bad.slice(0,3).join(', '))
+  if(parsedStock.bad.length)stockErrors.push((kind==='stock'?'On hand':'Reserve')+' · Check '+parsedStock.bad.slice(0,3).join(', '))
  }
  const compare=view==='market'
 
@@ -329,27 +333,26 @@ function Planner(){
  <Config c={editing} {...{config,db}}/></>:<>
  <div className="two">
  <section className="card entries"><div className="row cardtitle"><h2><Package/>Products</h2>
- <div className="actions"><button className="bare" disabled={!list.length&&!products} onClick={()=>popup('Clear all products?')}><Trash2/>Clear All</button><button className="primary" onClick={()=>popup('Add product')}><Plus/>Add product</button></div></div>
- <EntryBox db={db} label="Products" data={p.targets} rows={recognized.rows} value={products} write={editProducts} remove={removeProduct}><button className="primary" disabled={!list.length||errors.length>0} onClick={()=>{submitted(true);refresh(tick+1);select(0);fold({})}}>Calculate</button></EntryBox>
+ <div className="actions"><button className="bare" disabled={!list.length&&!products} onClick={()=>{change({productText:'',targets:{},orders:{},tune:{}});select(0);fold({})}}><Trash2/>Clear All</button><button className="primary" onClick={()=>popup('Add product')}><Plus/>Add product</button></div></div>
+ <EntryBox db={db} label="Products" data={p.targets} rows={recognized.rows} value={products} write={editProducts} remove={removeProduct} warning={errors}><button className="primary" disabled={!list.length||errors.length>0||stockErrors.length>0} onClick={()=>{submitted(true);refresh(tick+1);select(0);fold({})}}>Calculate</button></EntryBox>
  </section>
- <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><button className="bare" disabled={!p[stockTab]} onClick={()=>change({[stockTab]:''})}><Trash2/>Clear</button><div className="seg">{['stock','reserve'].map((k,i)=><button key={k} className={stockTab===k?'selected':''} onClick={()=>st(k)}>{i?'Reserve':'On hand'}</button>)}</div>
+ <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><button className="bare" disabled={!p[stockTab]} onClick={()=>change({[stockTab]:''})}><Trash2/>Clear All</button><div className="seg">{['stock','reserve'].map((k,i)=><button key={k} className={stockTab===k?'selected':''} onClick={()=>st(k)}>{i?'Reserve':'On hand'}</button>)}</div>
  </div></div>
- <EntryBox key={stockTab} db={db} label={stockTab==='stock'?'Inventory on hand':'Stock to reserve'} data={inventory.data} value={p[stockTab]} write={value=>change({[stockTab]:value})} remove={removeStock}/></section>
+ <EntryBox key={stockTab} db={db} label={stockTab==='stock'?'Inventory on hand':'Stock to reserve'} data={inventory.data} value={p[stockTab]} write={value=>change({[stockTab]:value})} remove={removeStock} warning={stockErrors}/></section>
  </div>
  <div className="calcbar"><MarketChoices {...{c,config}}/><button disabled={busy||!ready||!saleIds} onClick={()=>refresh(tick+1)}>{busy&&saleIds?'Updating…':'Refresh prices'}</button>
  {!ready&&list.length>0&&<span>Ready for input · press Calculate when finished</span>}</div>
- {errors.length>0&&<p role="alert" className="orders-alert">{errors.join(' ')}</p>}
  {r.error?<div className="card alert"><TriangleAlert/>{r.error}</div>:ready&&list.length?<><section className="card stats">
- {[[Clock3,'Total reaction time',duration(r.queues.reaction)],[Clock3,'Total manufacturing time',duration(r.queues.manufacturing)],[Coins,'Material + job cost',money(summary.expenses)],[ChartNoAxesColumn,'Profit',money(summary.net)]].map(([Icon,label,val])=><div className="metric" key={label}><Icon/><span><small>{label}</small><strong>{val}</strong></span></div>)}
+ {[[Clock3,'Total reaction time',duration(r.queues.reaction)],[Clock3,'Total manufacturing time',duration(r.queues.manufacturing)],[Coins,'Material + Job cost',money(summary.expenses)],[ChartNoAxesColumn,'Profit',money(summary.net)]].map(([Icon,label,val])=><div className="metric" key={label}><Icon/><span><small>{label}</small><strong>{val}</strong></span></div>)}
  </section>
  <section className="funds">
- <div className="row">{[['Material purchases',summary.materials],['Job costs',r.fees],['Sales tax',summary.tax],['Sale broker fee',summary.saleBroker],['Total revenue',summary.sales],['Total price of surplus',summary.surplus]].map(([title,value])=><span key={title}>{title} <b>{money(value)}</b></span>)}
+ <div className="row">{[['Total purchase',summary.materials],['Job costs',r.fees],['Sales tax',summary.tax],['Broker fee',summary.saleBroker],['Total revenue',summary.sales],['Total surplus',summary.surplus]].map(([title,value])=><span key={title}>{title} <b>{money(value)}</b></span>)}
  </div>
  {(ratesMissing||missing||unpriced||summary.missingSurplus||r.fees==null||fail||(!busy&&usingSaved))?<p className="warn">{ratesMissing&&'Some jobs use a 0% system index. '}{missing>0&&missing+' material prices missing. '}{unpriced>0&&unpriced+' sale prices missing. '}{summary.missingSurplus>0&&summary.missingSurplus+' surplus prices missing. '}{r.fees==null&&'Some jobs lack adjusted prices. '}{!busy&&(usingSaved?'Some estimates use saved market prices.':fail?'Market refresh incomplete.':'')}</p>:null}
  </section>
  <section className="card results">
  <div className="row tools"><div className="tabs">{[Layers,ShoppingCart,Coins,Boxes].map((Icon,i)=><button className={tab===i?'active':''} onClick={()=>select(i)} key={i}><Icon/>{names[i]} <b>{[jobs,shopping,summary.outputs,extra][i].length}</b></button>)}</div>
- <div className="actions"><button className="bare" onClick={()=>copy(copyRows[tab]().map(v=>v.join('\t')).join('\n'))}><Copy/>{tab===1?'Copy to EVE':'Copy'}</button></div></div>
+ <div className="actions"><button className="bare" onClick={()=>copy(copyRows[tab]().map(v=>v.join('\t')).join('\n'))}><Copy/>Copy</button></div></div>
  {tab===0?<>
  {r.stages.length>1&&<div className="stageindex"><span>Jump to</span>{r.stages.map(v=><button key={v.number} className="bare" onClick={()=>{fold({...folded,[v.number]:false});requestAnimationFrame(()=>document.getElementById('stage-'+v.number)?.scrollIntoView({block:'start'}))}}>{v.display}. {stageName(v)}</button>)}<button className="bare" onClick={()=>fold(Object.fromEntries(r.stages.map(s=>[s.number,!anyClosed])))}>{anyClosed?'Expand all':'Collapse all'}</button></div>}
  {r.stages.map(s=><div key={s.number} id={'stage-'+s.number}>
@@ -360,19 +363,17 @@ function Planner(){
  <div className="scroll"><table className="shopping"><thead><tr>
  <SortHeaders columns={{name:'Material',gross:'Required',qty:'To buy',volume:'Volume (m³)',unit:'Unit price (ISK)',estimated:'Total price (ISK)'}} sort={sortShopping} change={setShoppingSort}/>
  </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id} sub={j.keep?'Reserve '+fmt(j.keep):''}/></td><td>{fmt(j.gross)}</td><td className="accent">{fmt(j.qty)}</td><td>{volumeText(j.volume)}</td><td>{fmt(j.unit)}{savedInput(j)&&<small> Saved</small>}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
- {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:tab===2?<Sales {...{db,summary,c,config,savedSale}}/>:<>
+ {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:tab===2?<Sales {...{db,sales,saleSort,setSaleSort,c,config,savedSale}}/>:<>
  <div className="row strip">Total volume · {totalVolume(extra)} m³</div>
  {extra.length?<div className="scroll"><table><thead><tr><SortHeaders columns={surplusHeaders} sort={surplusSort} change={setSurplusSort}/></tr></thead>
  <tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td className="accent">{fmt(j.spare)}</td><td>{volumeText(j.volume)}</td><td>{fmt(j.unit)}{savedSale(j)&&<small> Saved</small>}</td><td>{fmt(j.price)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}</>}
  </section></>:null}
  </>}
- <footer><a href="#top">Back to top</a><span><b>Foundry 1.0.5</b> · Last updated <time dateTime="2026-12-18">18 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
+ <footer><a href="#top">Back to top</a><span><b>Foundry 1.0.6</b> · Last updated <time dateTime="2026-12-18">18 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
  </main>
  {modal&&<Modal title={modal} close={close}>
  {issue&&<p className="warn" role="alert">{issue}</p>}
  {modal==='Add product'?<AddProduct {...{db,products}} add={value=>{editProducts(value);close()}}/>:
- modal==='Clear all products?'?<><p>Remove all products from this draft? Inventory, reserves and industry settings will stay intact.</p>
- <div className="actions end"><button className="primary" onClick={()=>{change({productText:'',targets:{},orders:{},tune:{}});select(0);fold({});close()}}>Clear All</button></div></>:
  modal==='Unsaved settings'?<><p>Apply these settings before leaving Industry config?</p><div className="actions end">
  <button onClick={()=>go(destination.current)}>Discard changes</button>
  <button className="primary" onClick={()=>submitSettings(editing)}>Submit changes</button></div></>:
@@ -393,18 +394,18 @@ function Planner(){
  {notice&&<div className="toast" role="status">{notice}</div>}
  </>
 }
-const saleHeaders=['Product','Amount','Volume (m³)','Unit price (ISK)','Total price (ISK)']
+const saleHeaders={name:'Product',qty:'Amount',volume:'Volume (m³)',unit:'Unit price (ISK)',total:'Total price (ISK)'}
 const surplusHeaders={name:'Product',spare:'Surplus amount',volume:'Volume (m³)',unit:'Unit price (ISK)',price:'Total price (ISK)'}
-function Sales({db,summary,c,config,savedSale}){
- const rows=summary.outputs
+function Sales({db,sales,saleSort,setSaleSort,c,config,savedSale}){
+ const rows=sales
  return <>
- <div className="row strip"><span>{markets[c.saleMarket]} · {c.saleSide==='sell'?'lowest ask':'highest bid'}</span>
+ <div className="row strip"><span>Total volume · {totalVolume(rows)} m³</span>
  {Object.values(c.salePrices).some(Boolean)&&<button onClick={()=>config({salePrices:{}})}>Clear sale overrides</button>}</div>
- <div className="scroll"><table><thead><tr>{saleHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <div className="scroll"><table><thead><tr><SortHeaders columns={saleHeaders} sort={saleSort} change={setSaleSort}/></tr></thead>
  <tbody>{rows.map(x=><tr key={x.id}><td><Item db={db} id={x.id}/></td><td>{fmt(x.qty)}</td><td>{volumeText(x.volume)}</td>
  <td><Num className={'num price '+(c.salePrices[x.id]?'pinned':'')} nullable decimal min={.01} max={1e15} label={db[x.id].name+' sale price'} value={c.salePrices[x.id]} placeholder={fmt(x.unit)} onChange={v=>config({salePrices:{...c.salePrices,[x.id]:v}})}/>{c.salePrices[x.id]==null&&savedSale(x)&&<small>Saved</small>}</td>
  <td>{fmt(x.total)}</td></tr>)}</tbody>
- <tfoot><tr><th>Before fees</th><td/><td>{totalVolume(rows)}</td><td/><td>{fmt(summary.gross)}</td></tr></tfoot></table></div></>
+</table></div></>
 }
 function stageName(s){return s.name}
 function SortHeaders({columns,sort,change}){

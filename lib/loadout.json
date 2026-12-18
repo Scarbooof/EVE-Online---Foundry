@@ -1,6 +1,12 @@
 {
   "stages": [
     {
+      "name": "Intermediate reactions",
+      "types": [
+        "intermediate"
+      ]
+    },
+    {
       "name": "Composite reactions",
       "types": [
         "composite"
@@ -44,8 +50,7 @@
         "fuel",
         "capital1",
         "super",
-        "structure",
-        "intermediate"
+        "structure"
       ]
     },
     {

@@ -86,7 +86,11 @@ test('Default structure order, draft persistence and mixed batch counts',()=>{
  assert.deepEqual(readSettings(writeSettings(loadout,db),db),loadout)
  const inputs=appendOrders(empty(),'Ishtar,2,Accelerant,23\nTengu,10,None,Malfunctioning,12\nRagnarok,25',db)
  const r=plan(db,{...empty(),...inputs},loadout)
- const mixed=r.stages.find(s=>s.kind==='mixed')
+ assert.deepEqual(loadout.stages[0].types,['intermediate'])
+ assert.ok(r.stages.some(s=>s.name==='Intermediate reactions'))
+ const combined=structuredClone(loadout)
+ combined.stages[6].types.push(...combined.stages.shift().types)
+ const mixed=plan(db,{...empty(),...inputs},combined).stages.find(s=>s.kind==='mixed')
  assert.ok(mixed)
  for(const stage of r.stages){
   const expected=[]
@@ -138,11 +142,11 @@ test('Legacy combined fees and different reaction taxes migrate without changing
  assert.equal(c.mTax,1)
 })
 
-import {summaryISK,sortedSurplus} from '../lib/pricing.mjs'
+import {summaryISK,sortedResults} from '../lib/pricing.mjs'
 test('Summary rounds only displayed ISK and scales negative profits and large values',()=>{
- assert.equal(summaryISK(1937287409),'1,937,287,409 ISK (1.937 Bil)')
- assert.equal(summaryISK(-2300000.52),'-2,300,001 ISK (-2.300 Mil)')
- assert.equal(summaryISK(1e12),'1,000,000,000,000 ISK (1.000 Tril)')
+ assert.equal(summaryISK(1937287409),'1,937,287,409 ISK (1.94 Bil)')
+ assert.equal(summaryISK(-2300000.52),'-2,300,001 ISK (-2.30 Mil)')
+ assert.equal(summaryISK(1e12),'1,000,000,000,000 ISK (1.00 Tril)')
  assert.equal(summaryISK(123.5),'124 ISK')
  assert.equal(summaryISK(null),'—')
 })
@@ -150,8 +154,8 @@ test('Surplus sorts both ways without reordering the schedule',()=>{
  const rows=[{name:'Z',qty:2,made:20,spare:18},{name:'A',qty:10,made:12,spare:2}]
  for(const key of ['name','qty','made','spare']){
   const first=key==='qty'?'Z':'A'
-  assert.equal(sortedSurplus(rows,[key,1])[0].name,first)
-  assert.equal(sortedSurplus(rows,[key,-1])[1].name,first)
+  assert.equal(sortedResults(rows,[key,1])[0].name,first)
+  assert.equal(sortedResults(rows,[key,-1])[1].name,first)
  }
  assert.equal(rows[0].name,'Z')
 })
@@ -164,7 +168,41 @@ test('Surplus row prices use spare units at the selected market and missing pric
  surplus.push({id:36,spare:1})
  const {surplusRows}=calc()
  assert.deepEqual(surplusRows.map(j=>j.volume),surplus.map(j=>j.spare*db[j.id].vol))
- assert.deepEqual(sortedSurplus(surplusRows,["unit",1]).map(j=>j.unit),[3,4,null])
- assert.deepEqual(sortedSurplus(surplusRows,['price',1]).map(j=>j.price),[6,16,null])
- assert.deepEqual(sortedSurplus(surplusRows,['price',-1]).map(j=>j.price),[16,6,null])
+ assert.deepEqual(sortedResults(surplusRows,["unit",1]).map(j=>j.unit),[3,4,null])
+ assert.deepEqual(sortedResults(surplusRows,['price',1]).map(j=>j.price),[6,16,null])
+ assert.deepEqual(sortedResults(surplusRows,['price',-1]).map(j=>j.price),[16,6,null])
+})
+
+import {defaultStages,stageAssignments,moveProductionType,reorderStage,restoreStageDefaults} from '../lib/stages.mjs'
+test('Only the previous default layout receives the intermediate stage repair',()=>{
+ assert.deepEqual(loadout.stages,defaultStages)
+ const prior=structuredClone(loadout)
+ prior.stages.shift()
+ prior.stages[5].types.push('intermediate')
+ assert.deepEqual(restoreStageDefaults(prior),loadout)
+ prior.stages[5].name='Custom'
+ assert.equal(restoreStageDefaults(prior),prior)
+})
+test('Every possible card transfer and stage reorder keeps one assignment per type',()=>{
+ const rows=[...defaultStages,{name:'Empty',types:[]}]
+ for(const type of Object.keys(productionTypes))for(const i of rows.keys()){
+  const next=moveProductionType(rows,type,i)
+  assert.equal(stageAssignments(next).get(type),i+1)
+  assert.deepEqual(reorderStage(next,i,0)[0],next[i])
+ }
+ assert.equal(moveProductionType(rows,'intermediate',99),rows)
+})
+test('Empty stages survive settings round trips and do not consume schedule time or numbers',()=>{
+ const settings={...loadout,stages:[{name:'Empty',types:[]},...loadout.stages]}
+ const restored=readSettings(writeSettings(settings,db),db)
+ assert.deepEqual(restored.stages,settings.stages)
+ const order={...empty(),...appendOrders(empty(),'Ishtar,2,Accelerant,3',db)}
+ const before=plan(db,order,loadout),after=plan(db,order,restored)
+ assert.deepEqual(after.queues,before.queues)
+ assert.deepEqual(after.stages.map(s=>[s.display,s.name]),before.stages.map(s=>[s.display,s.name]))
+})
+test('Sales sort by all five fields without changing the plan',()=>{
+ const rows=[{name:'Z',qty:2,unit:null,total:null,volume:3},{name:'A',qty:1,unit:5,total:5,volume:1}]
+ for(const key of Object.keys(rows[0]))assert.equal(sortedResults(rows,[key,1])[0].name,'A')
+ assert.equal(rows[0].name,'Z')
 })

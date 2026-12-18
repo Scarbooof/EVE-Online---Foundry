@@ -200,7 +200,7 @@ legend{font-size:.92rem;font-weight:bold;padding:0 6px}
 .funds details{padding:6px 0 0}.funds p{margin:5px 0}
 .funds .row{justify-content:flex-start;gap:12px 32px}
 .funds table{margin:8px 0}
-.orders-alert{font-size:.875rem;color:#a03c16}
+.orders-alert{margin:7px 12px;overflow-wrap:anywhere;font-size:.875rem;color:#a03c16}
 @media(max-width:760px){.fitgrid,.calcbar .marketchoices{grid-template-columns:1fr}.bp{min-width:178px}}
 .formats code{display:block;background:#f1f5f8;padding:5px;margin:4px 0 8px}
 .formats {font-size:.9rem;margin:10px 0}
@@ -210,7 +210,7 @@ fieldset .structure-grid label{min-width:145px}
 .configstatus .warn{font-weight:bold}
 dialog p{overflow-wrap:anywhere}
 .two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.entries textarea{display:block;width:calc(100% - 24px);margin:12px 12px 0;min-height:98px;height:98px}
+.entries textarea{display:block;width:calc(100% - 24px);margin:12px 12px 0;min-height:98px;height:clamp(165px,33vh,420px)}
 .entries .foot{min-height:44px;flex-wrap:wrap}
 .entries details{padding:0}
 .entries details small{display:block;margin:5px 0}
@@ -308,17 +308,16 @@ html.black{color-scheme:dark;--ink:#e8edf4;--link:#93c9ff;--sub:#b1bfce;--gray:#
 .stage-editor{grid-column:1/-1;min-width:0}
 .stage-editor h2,.stage-editor h2 .actions{flex-wrap:wrap;gap:12px}
 .stage-editor h2 button{font-weight:normal}
-.stage-edit{display:grid;grid-template-columns:2ch minmax(175px,27%) 1fr 125px auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:.875rem}
+.stage-edit{display:grid;grid-template-columns:4ch minmax(175px,27%) 1fr auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:.875rem}
 .stage-types,.stage-status,.stage-controls{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .stage-status{justify-content:space-between;background:var(--gray);padding:6px 10px;font-size:.875rem}
 .stage-types button{min-height:25px;padding:3px 6px;font-size:.8125rem}
 .stage-types button svg{width:13px;height:13px}
 .stage-controls button{padding:4px 6px}
-.stage-edit input,.stage-edit select{width:100%}
+.stage-edit input{width:100%}
 @media(max-width:850px){
- .stage-edit{grid-template-columns:2ch 1fr auto}
+ .stage-edit{grid-template-columns:4ch 1fr auto}
  .stage-edit .stage-types{grid-column:2/-1;grid-row:2}
- .stage-edit select{grid-column:2/-1;grid-row:3}
  .stage-controls{grid-column:3;grid-row:1}
 }
 .overrides{container-type:inline-size}
@@ -398,3 +397,12 @@ dialog .price::placeholder{color:var(--ink);opacity:1}
 .comparison .quote-toggle>span:first-child{width:1em;color:var(--link);font-weight:bold}
 .comparison .quote-toggle:hover .market-item{text-decoration:underline}
 .entries .foot .primary{font-weight:bold;padding-inline:22px}
+.comparison .basket-input textarea{height:clamp(165px,31vh,400px)}
+:root .comparison .purchases .basket-toggle{padding:0;min-height:0;border:0;background:transparent;color:inherit;font:inherit}
+.comparison .basket-toggle span{color:var(--link)}
+.stage-edit>strong,.stage-types button[draggable]{display:inline-flex;gap:3px;align-items:center;cursor:grab}
+.stage-edit>strong svg{width:15px;color:var(--sub)}
+.stage-types{min-height:43px;border:1px dashed var(--line);padding:6px}
+.stage-edit.drop-target .stage-types,.stage-types button[aria-pressed=true]{outline:2px solid var(--link);background:var(--blue)}
+.stage-types button[draggable]:active,.stage-edit>strong:active{cursor:grabbing}
+@media(max-width:800px){.entries textarea,.comparison .basket-input textarea{height:clamp(140px,24vh,240px)}}

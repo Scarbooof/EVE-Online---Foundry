@@ -5,7 +5,7 @@ import {categories,catalog,parseBasket,comparisonRow,ratioBand} from '../lib/com
 import {CategoryEditor} from './item-lists'
 import {categoryData,readCategory,writeCategory} from '../lib/item-lists.mjs'
 import Trend from './trends'
-import {CJ,JITA,quote,salePrice} from '../lib/pricing.mjs'
+import {CJ,JITA,summaryISK} from '../lib/pricing.mjs'
 const dbKey='foundry-prices'
 const dates=stamp=>stamp?stamp.slice(0,16).replace('T',' ')+' UTC':'No quote'
 const choices=[...categories,'Shopping list']
@@ -48,7 +48,7 @@ export default function Comparison({comparison,...props}){
  return <Markets {...props} {...comparison}/>
 }
 function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Modal,SearchList}){
- const [mode,choose]=useState(0),[search,query]=useState(''),[group,filter]=useState(''),[sort,order]=useState(['',1]),[opened,open]=useState(()=>new Set())
+ const [mode,choose]=useState(categories.length),[search,query]=useState(''),[group,filter]=useState(''),[sort,order]=useState(['',1]),[opened,open]=useState(()=>new Set())
  const [prefs,save]=useState(()=>{try{return JSON.parse(localStorage.getItem(dbKey))||{}}catch{return {}}})
  function set(v){const next={...prefs,...v};save(next);try{localStorage.setItem(dbKey,JSON.stringify(next))}catch{}}
  const [custom,setCustom]=useState(()=>{
@@ -80,7 +80,7 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
   edit(null);selectTab(entry.id)
  }
  function removeCategory(){
-  try{persist(custom.filter(v=>v.id!==mode));selectTab(0);confirmRemoval(false)}
+  try{persist(custom.filter(v=>v.id!==mode));selectTab(categories.length);confirmRemoval(false)}
   catch(e){notify(e.message)}
  }
  function downloadCategory(){
@@ -137,32 +137,23 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  function marketItem(r){
   return <><Item id={r.id} db={items}/>{buying&&r.tier&&<small className="moon-tier">{r.tier}</small>}</>
  }
- function proceeds(station,side){
-  if(bad.length||!complete.length)return '—'
-  let total=0
-  for(const row of complete){
-   const unit=quote(cache[station]?.[row.id],side)
-   if(unit==null)return '—'
-   total+=row.qty*unit
-  }
-  return fmt(salePrice(total,side,fees))+' ISK'
- }
+ const [expanded,setExpanded]=useState({})
  function basketList(station){
   const list=complete.filter(r=>r.destination===station),local=station==='C-J6MT'
   const amount=list.reduce((sum,r)=>sum+r.qty*(local?r.local:r.delivered),0)
   const lines=list.map(r=>r.name+'\t'+r.qty).join('\n')
-  return <section className="card"><div className="row cardtitle"><h2>Buy in {station} ({list.length})</h2>
-  <button className="bare" disabled={!list.length||busy} onClick={()=>copy(lines)}>Copy for EVE</button></div>
-  <ul className="entrylist market-basket" aria-label={'Buy in '+station}>
+  return <section className="card"><div className="row cardtitle"><h2><button className="basket-toggle" aria-expanded={!!expanded[station]} onClick={()=>setExpanded(prev=>({...prev,[station]:!prev[station]}))}><span aria-hidden="true">{expanded[station]?'▾':'▸'}</span> Buy in {station} ({list.length})</button></h2>
+  <button className="bare" disabled={!list.length||busy} onClick={()=>copy(lines)}>Copy</button></div>
+  {expanded[station]&&<ul className="entrylist market-basket" aria-label={'Buy in '+station}>
   {list.map(r=><li key={r.id}><span className="market-item">{marketItem(r)}</span><b>{fmt(r.qty)}</b></li>)}
-  {!list.length&&<li>No items assigned</li>}</ul>
-  <div className="foot"><b>{fmt(amount)} ISK</b>{!local&&' · includes '+fmt(list.reduce((sum,r)=>sum+r.qty*r.freight,0))+' ISK freight'}</div></section>
+  {!list.length&&<li>No items assigned</li>}</ul>}
+  <div className="foot"><b>{summaryISK(amount)}</b>{!local&&' · includes '+summaryISK(list.reduce((sum,r)=>sum+r.qty*r.freight,0))+' freight'}</div></section>
  }
  const oldest=st=>dates(all.map(i=>cache[st]?.[i]?.[(st===CJ?localSide:jitaSide)+'At']).filter(Boolean).sort()[0])
  const picker=(k,title,value)=><label>{title} <select value={value} onChange={e=>set({[k+sideKey]:e.target.value})}><option value="sell">Sell · lowest ask</option><option value="buy">Buy · highest bid</option></select></label>
  return <section className="comparison">
  <div className="marketnav">
- {choices.map((v,i)=><button key={v} className={mode===i?'chosen':''} onClick={()=>selectTab(i)}>{v} ({i===categories.length?quantities.size:lists[i].length})</button>)}
+ { [categories.length,...categories.keys()].map(i=><button key={i} className={mode===i?'chosen':''} onClick={()=>selectTab(i)}>{choices[i]} ({i===categories.length?quantities.size:lists[i].length})</button>)}
  {custom.map(v=><button key={v.id} className={mode===v.id?'chosen':''} onClick={()=>selectTab(v.id)}>{v.name} ({v.ids.length})</button>)}
  </div>
  <div className="actions category-tools">
@@ -180,7 +171,7 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  <>{picker('cjSide','C-J6MT',localSide)}{picker('jitaSide','Jita 4-4',jitaSide)}</>
  <label>Modifier <select value={modifier} onChange={e=>set({modifier:e.target.value})}><option value="none">None</option><option value="broker">+ Broker fee</option></select></label>
  <label>Import rate (ISK/m³) <input className="rate" type="number" min="0" step="any" value={rateText} onChange={e=>set({freight:e.target.value})}/></label>
- <button onClick={refreshAll} disabled={busy}>{busy?'Updating…':'Refresh both markets'}</button>
+ <button onClick={refreshAll} disabled={busy}>{busy?'Updating…':'Refresh prices'}</button>
  </div>
  {buying&&<section className="card basket-input"><div className="row cardtitle"><h2>Shopping list</h2><div className="actions">
  {shopping.length>0&&<button className="bare" onClick={()=>set({basket:[text.trimEnd(),plannerText].filter(Boolean).join('\n')})}>Append planner list</button>}
@@ -188,11 +179,11 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  <textarea aria-label="Shopping list" value={text} onChange={e=>set({basket:e.target.value})} placeholder={'Paste names or type IDs with quantities, one per line. Repeated items are added together.\nTritanium\t100000\nIshtar\t2'}/>
  {bad.length>0&&<p className="warn" role="alert">Excluded lines · {bad.join(' · ')}</p>}</section>}
  {!valid&&<p className="warn" role="alert">Enter a nonnegative import rate.</p>}
- {buying&&<><p>{modifier==='broker'&&'Bid purchases include the '+fees.brokerFee+'% broker fee. '}Buy orders may take time to fill. Jita wins only when cheaper after freight. Ties go to C-J. Filters affect the comparison table only. Check order depth before buying.</p>
- {complete.length>0&&<div className="row basket-sales"><b>Whole list · sale after fees</b><span>C-J6MT {proceeds(CJ,localSide)}</span><span>Jita {proceeds(JITA,jitaSide)}</span></div>}
+ {buying&&<>
+ <div className="row basket-sales"><b>Total volume</b><span>{complete.some(r=>!(r.volume>0))?'—':complete.reduce((sum,r)=>sum+r.qty*r.volume,0).toLocaleString('en-US',{maximumFractionDigits:6})+' m³'}</span></div>
  <div className="two purchases">{basketList('C-J6MT')}{basketList('Jita')}</div>
  {unresolved.length>0&&<p className="warn">Unassigned · {unresolved.map(r=>r.name+' × '+fmt(r.qty)+' ('+[!r.local&&'C-J quote',!r.jita&&'Jita quote',!r.volume&&'volume',!valid&&'rate'].filter(Boolean).join(', ')+' missing)').join(' · ')}</p>}</>}
- <div className="quoteinfo">C-J6MT · Goonmetrics {oldest(CJ)} · Jita 4-4 · Fuzzwork checked {oldest(JITA)} {error&&<b className="warn"> · {error} refresh incomplete. Saved quotes shown where available.</b>}</div>
+ <div className="quoteinfo">C-J6MT · Goonmetrics {oldest(CJ)} · Jita 4-4 · Fuzzwork {oldest(JITA)} {error&&<b className="warn"> · {error} refresh incomplete. Saved quotes shown where available.</b>}</div>
  <div className="marketform filter"><input aria-label="Search market items" placeholder="Item name or type ID" value={search} onChange={e=>query(e.target.value)}/><select aria-label="Filter category" value={group} onChange={e=>filter(e.target.value)}><option value="">All categories</option>{Array.from(new Set([...(mode===5?['Combat','Hauling','Mining']:mode===0?['Moon goo']:[]),...all.map(category)])).map(v=><option key={v}>{v}</option>)}</select><span>{rows.length} items · {rows.filter(r=>!r.ratio).length} missing comparisons</span><button className="bare" disabled={!rows.length} onClick={()=>open(allOpen?new Set():new Set(rows.map(r=>r.id)))}>{allOpen?'Collapse all':'Expand all'}</button></div>
  <div className="scroll expanded"><table className={buying?'basket-prices':'category-prices'}>
  <colgroup>{Object.keys(columns).map(k=><col key={k} className={'price-'+k}/>)}</colgroup>
