@@ -67,7 +67,7 @@ test('Whole BPCs may cross a cut as separate copies, with all materials and fees
 })
 
 // Independent brute force over both cuts and all slot allocations.
-function brute(items,limit){
+function brute(items,limit,freeWaves=false){
  function cost(i,end,free){
   if(i===end)return 0
   const j=items[i]
@@ -84,6 +84,14 @@ function brute(items,limit){
    best=Math.min(best,cost(i,j,limit)+search(j,left-1))
   return best
  }
+ if(freeWaves){
+  const times=[0]
+  for(let end=1;end<=items.length;end++){
+   times[end]=Infinity
+   for(let i=Math.max(0,end-limit);i<end;i++)times[end]=Math.min(times[end],times[i]+cost(i,end,limit))
+  }
+  return times.at(-1)
+ }
  return search(0,Math.ceil(items.length/limit))
 }
 test('Small sorted partitions match exhaustive cuts and integer allocations',()=>{
@@ -96,7 +104,8 @@ test('Small sorted partitions match exhaustive cuts and integer allocations',()=
    return {key,eff:{sec:random(20)/7},fixed,need:fixed?fixed*random(3):random(25)}
   }).sort((a,b)=>workload(b)-workload(a))
   const items=jobs.flatMap(j=>Array(minimumJobs(j)).fill(j))
-  const answer=partition(jobs,limit)
+  for(const priority of ['batches','time']){
+  const answer=partition(jobs,limit,priority)
   if(!answer)continue
   for(const j of jobs){
    j.slots=answer.counts.get(j.key)
@@ -104,7 +113,8 @@ test('Small sorted partitions match exhaustive cuts and integer allocations',()=
   }
   const actual=place(jobs,answer.cuts)
   assert.ok(actual.peak<=limit)
-  assert.ok(Math.abs(actual.seconds-brute(items,limit))<1e-8,JSON.stringify({limit,jobs}))
+  assert.ok(Math.abs(actual.seconds-brute(items,limit,priority==='time'))<1e-8,JSON.stringify({limit,jobs}))
+  }
  }
 })
 test('Triglavian, EDENCOM and CONCORD copies stay intact across batches',()=>{
@@ -119,4 +129,31 @@ test('Triglavian, EDENCOM and CONCORD copies stay intact across batches',()=>{
   }
  }
  for(const id of [53035,53036,53037,11544,30466,587,41459])assert.equal(fixedCopy(id,db),false)
+})
+
+test('Time priority can split a fitting stage and breaks duration ties by batch count',()=>{
+ const mock={}
+ for(let i=1;i<=4;i++)mock[i]={...db[587],name:'Ship '+i,sec:4500,mats:{}}
+ function stage(priority,need){
+  return plan(mock,{...empty(),targets:{1:need,2:1,3:1,4:1}},{...defaults,manufacturing:4,priority}).stages[0]
+ }
+ const regular=stage('batches',100),fast=stage('time',100)
+ assert.deepEqual([regular.waves,regular.seconds],[1,100*3600])
+ assert.deepEqual([fast.waves,fast.seconds],[2,26*3600])
+ assert.equal(batchSlots(fast),'(4 M) + (3 M)')
+ assert.equal(stage('time',2).waves,1)
+})
+test('Large mixed orders preserve repeated BPC waves and offsets',()=>{
+ const jobs=[{key:1,need:400003,fixed:1,eff:{sec:3}},{key:2,need:100,eff:{sec:1}}]
+ const solution=partition(jobs,4,'time')
+ for(const j of jobs){
+  j.slots=solution.counts.get(j.key)
+  j.duration=Math.ceil(j.need/j.slots)*j.eff.sec
+ }
+ const stage=place(jobs,solution.cuts)
+ assert.equal(stage.seconds,300028)
+ assert.ok(stage.layout.length<10)
+ assert.equal(stage.peak,4)
+ assert.equal(stage.waves,100002)
+ assert.equal(batchSlots({...stage,jobs,kind:'manufacturing'}),'100000 × (4 M) + (3 M) + (4 M)')
 })

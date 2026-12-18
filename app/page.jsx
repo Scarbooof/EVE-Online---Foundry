@@ -369,7 +369,7 @@ function Planner(){
  <tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td className="accent">{fmt(j.spare)}</td><td>{volumeText(j.volume)}</td><td>{fmt(j.unit)}{savedSale(j)&&<small> Saved</small>}</td><td>{fmt(j.price)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}</>}
  </section></>:null}
  </>}
- <footer><a href="#top">Back to top</a><span><b>Foundry 1.0.6</b> · Last updated <time dateTime="2026-12-18">18 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
+ <footer><a href="#top">Back to top</a><span><b>Foundry 1.1.1</b> · Last updated <time dateTime="2026-12-18">18 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
  </main>
  {modal&&<Modal title={modal} close={close}>
  {issue&&<p className="warn" role="alert">{issue}</p>}
@@ -443,7 +443,11 @@ function Job({j,db,mixed}){
  <td>{fmt(j.slots)}</td><td>{fmt(j.runs)}</td><td>{duration(j.duration)}</td><td>{fmt(j.cost)}</td></tr>
 }
 function Capacity({c,config}){
- return <><div className="fields">{['manufacturing','reaction'].map(k=><Field key={k} label={k==='reaction'?'Reaction slots':'Manufacturing slots'} max={10000} value={c[k]} onChange={n=>config({[k]:n})}/>)}</div><p>Each activity balances its own jobs. Set a capacity to 1 to run those jobs sequentially. Explicit orders and blueprint limits can require multiple batches.</p></>
+ return <><div className="fields">{['manufacturing','reaction'].map(k=><Field key={k} label={k==='reaction'?'Reaction slots':'Manufacturing slots'} max={10000} value={c[k]} onChange={n=>config({[k]:n})}/>)}</div><label className="field">Scheduling priority
+ <select value={c.priority??'batches'} onChange={e=>config({priority:e.target.value})}>
+ <option value="batches">Prioritize batches</option><option value="time">Prioritize time</option>
+ </select></label>
+ <p>{c.priority==='time'?'Allow extra batches when they shorten production time.':'Use the fewest batches, then minimize production time.'}</p></>
 }
 function Config({c,config,db}){
  return <div className="configs"><Facilities {...{c,config,Field,Modal}}/><Taxes {...{c,config,Field}}/><section className="card"><h2>Slot allocation</h2><Capacity {...{c,config}}/></section>

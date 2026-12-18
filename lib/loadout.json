@@ -1,4 +1,5 @@
 {
+  "priority": "batches",
   "stages": [
     {
       "name": "Intermediate reactions",

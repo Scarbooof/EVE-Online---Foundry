@@ -206,3 +206,10 @@ test('Sales sort by all five fields without changing the plan',()=>{
  for(const key of Object.keys(rows[0]))assert.equal(sortedResults(rows,[key,1])[0].name,'A')
  assert.equal(rows[0].name,'Z')
 })
+
+test('Scheduling priority survives export and defaults to batches for existing settings',()=>{
+ const file=JSON.parse(writeSettings({...defaults,priority:'time'},db))
+ assert.equal(readSettings(JSON.stringify(file),db).priority,'time')
+ delete file.settings.priority
+ assert.equal(readSettings(JSON.stringify(file),db).priority,'batches')
+})

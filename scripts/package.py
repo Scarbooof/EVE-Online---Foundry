@@ -6,9 +6,9 @@ root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 if not all((dist / name).is_file() for name in ('index.html', '_worker.js', '_routes.json')):
     raise SystemExit('Run npm run build first.')
-target = root / 'Foundry-1.0.6-Cloudflare.zip'
+target = root / 'Foundry-1.1.1-Cloudflare.zip'
 with ZipFile(target, 'w', ZIP_DEFLATED) as archive:
     for path in sorted(dist.rglob('*')):
-        if path.is_file():
+        if path.is_file() and path.name != '_routes.json':
             archive.write(path, path.relative_to(dist))
 print(target)

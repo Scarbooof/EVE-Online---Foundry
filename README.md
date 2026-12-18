@@ -1,4 +1,4 @@
-# Foundry 1.0.6
+# Foundry 1.1.1
 
 An EVE Online industry planner for manufacturing, reactions, inventory, job scheduling and market comparisons between C-J6MT and Jita.
 
@@ -50,13 +50,19 @@ npm run build
 python scripts/package.py
 ```
 
-The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.0.6-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
+The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.1.1-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
 
 For a Git-connected Pages build, use Node 24, build command `npm run build` and output directory `dist`. The build includes a Worker for /api/market. Static hosting alone, including GitHub Pages, cannot run that endpoint.
 
 ## Credits
 
 EVE Online and associated game data and artwork belong to CCP Games. Foundry is an independent fan project. Jita 4-4 station quotes come from Fuzzwork. C-J6MT quotes and weekly movement come from Goonmetrics. Charts show the last three calendar months of completed daily highs in The Forge from CCP ESI. Missing trading days are left blank. Third-party dependencies retain their respective licenses.
+
+## Version 1.1.1
+
+Choose Industry config → Slot allocation → Scheduling priority. Prioritize batches is the default for new and existing settings. Prioritize time allows extra batches even when all jobs fit in one batch. Equal durations favor fewer batches. Both modes respect fixed blueprint copies and search contiguous groups in workload order within dependency layers.
+
+The Products and Inventory panels now have matching heights. The direct upload archive skips _routes.json. The Worker forwards static requests to Pages assets.
 
 ## Version 1.0.6
 
@@ -76,6 +82,6 @@ Move a production type by dragging its card or selecting it and then choosing Mo
 
 ## Scheduling and blueprint copies
 
-When the minimum job count exceeds the slot limit, Foundry sorts workloads within dependency layers and searches for batch boundaries. Large searches can sample boundaries or use compact packing. Reaction and manufacturing slots remain separate.
+In batch priority mode, when the minimum job count exceeds the slot limit, Foundry sorts workloads within dependency layers and searches for batch boundaries. Large searches can sample boundaries or use compact packing. Reaction and manufacturing slots remain separate.
 
 A quantity alone gives one run per copy for fixed blueprints, including Navy, pirate, Triglavian, EDENCOM and CONCORD ships. For example, Worm,10 creates ten one-run jobs. Ishtar,2,Accelerant,5 preserves five two-run copies. Standard T1 hulls and automatic component orders can share spare slots. Drag a stage number to reorder stages or focus it and press Alt with the up or down arrow key.
