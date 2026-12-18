@@ -391,3 +391,10 @@ dialog .price::placeholder{color:var(--ink);opacity:1}
 .stats .metric strong{font-size:clamp(.84rem,1.08vw,1rem)}
 .funds .row>span{flex:1 1 205px}
 .funds .row>span b{font-size:.84rem}
+:root .comparison tbody td:first-child button.bare.quote-toggle,
+:root .comparison tbody td:first-child button.bare.quote-toggle:hover{
+ background:transparent;border:0;box-shadow:none;padding:0;min-height:0;color:inherit;font-weight:inherit
+}
+.comparison .quote-toggle>span:first-child{width:1em;color:var(--link);font-weight:bold}
+.comparison .quote-toggle:hover .market-item{text-decoration:underline}
+.entries .foot .primary{font-weight:bold;padding-inline:22px}

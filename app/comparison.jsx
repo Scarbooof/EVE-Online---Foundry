@@ -1,5 +1,5 @@
 'use client'
-import {refreshBatch} from '../lib/market.mjs'
+import {refreshComparison} from '../lib/market.mjs'
 import {Fragment,useRef,useEffect,useState,useMemo} from 'react'
 import {categories,catalog,parseBasket,comparisonRow,ratioBand} from '../lib/comparison.mjs'
 import {CategoryEditor} from './item-lists'
@@ -9,22 +9,46 @@ import {CJ,JITA,quote,salePrice} from '../lib/pricing.mjs'
 const dbKey='foundry-prices'
 const dates=stamp=>stamp?stamp.slice(0,16).replace('T',' ')+' UTC':'No quote'
 const choices=[...categories,'Shopping list']
-let savedCatalog
-export default function Comparison({db,...props}){
- const [market,setMarket]=useState(savedCatalog),[attempt,retry]=useState(0),[failed,fail]=useState(false)
+// Keep the catalog and quote cycle mounted above navigation. Only page load
+// and an explicit refresh start a comparison quote request.
+export function useComparison(db,update){
+ const [market,setMarket]=useState(null),[attempt,retry]=useState(0),[failed,fail]=useState(false)
+ const [requested,request]=useState(null),[busy,load]=useState(false),[error,report]=useState('')
  useEffect(()=>{
-  if(savedCatalog)return
+  if(!db)return
   const ctl=new AbortController()
   fetch('/market-types.json?v=3851707',{signal:ctl.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
-   if(!ctl.signal.aborted){savedCatalog=catalog(data,db);setMarket(savedCatalog)}
+   if(!ctl.signal.aborted)setMarket(catalog(data,db))
   }).catch(()=>{if(!ctl.signal.aborted)fail(true)})
   return ()=>ctl.abort()
  },[attempt,db])
- if(!market)return failed?<button onClick={()=>{fail(false);retry(attempt+1)}}>Retry loading market items</button>:<p>Loading market items…</p>
- return <Markets {...props} market={market}/>
+ useEffect(()=>{
+  if(!market)return
+  const ctl=new AbortController()
+  let extra=requested
+  if(!extra){
+   extra=[]
+   try{
+    const basket=JSON.parse(localStorage.getItem(dbKey)||'{}').basket||''
+    extra.push(...parseBasket(basket,market).quantities.keys())
+    for(const entry of JSON.parse(localStorage.getItem('foundry-price-categories')||'[]'))extra.push(...entry.ids)
+   }catch{}
+  }
+  queueMicrotask(()=>{if(!ctl.signal.aborted){load(true);report('')}})
+  refreshComparison(market,extra,ctl.signal,update).then(unavailable=>{
+   if(!ctl.signal.aborted){load(false);report(unavailable.map(st=>st===CJ?'C-J6MT':'Jita 4-4').join(' and '))}
+  })
+  return ()=>ctl.abort()
+ },[market,requested,update])
+ return {market,failed,retry:()=>{fail(false);retry(n=>n+1)},busy,error,request}
 }
-function Markets({fees,market,cache,update,shopping,fmt,copy,Item,Modal,SearchList}){
- const [mode,choose]=useState(0),[search,query]=useState(''),[group,filter]=useState(''),[sort,order]=useState(['',1]),[opened,open]=useState(()=>new Set()),[tick,reload]=useState(0),[busy,load]=useState(false),[error,fail]=useState(false)
+export default function Comparison({comparison,...props}){
+ const {market,failed,retry}=comparison
+ if(!market)return failed?<button onClick={retry}>Retry loading market items</button>:<p>Loading market items…</p>
+ return <Markets {...props} {...comparison}/>
+}
+function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Modal,SearchList}){
+ const [mode,choose]=useState(0),[search,query]=useState(''),[group,filter]=useState(''),[sort,order]=useState(['',1]),[opened,open]=useState(()=>new Set())
  const [prefs,save]=useState(()=>{try{return JSON.parse(localStorage.getItem(dbKey))||{}}catch{return {}}})
  function set(v){const next={...prefs,...v};save(next);try{localStorage.setItem(dbKey,JSON.stringify(next))}catch{}}
  const [custom,setCustom]=useState(()=>{
@@ -79,8 +103,8 @@ function Markets({fees,market,cache,update,shopping,fmt,copy,Item,Modal,SearchLi
   }catch(err){notify(err.message)}
  }
  const buying=mode===categories.length
- // Keep existing saved subcap quote preferences when inserting Invention.
- const sideKey=current?.id??[0,1,'Ice','Invention',2,'Shopping'][mode]
+ // Keep existing saved subcap quote preferences across tab reordering.
+ const sideKey=current?.id??[0,'PI','Ice',1,'Invention',2,'Shopping'][mode]
  const text=prefs.basket||''
  const {quantities,bad}=useMemo(()=>parseBasket(text,market),[text,market])
  const {items,lists}=market
@@ -91,23 +115,7 @@ function Markets({fees,market,cache,update,shopping,fmt,copy,Item,Modal,SearchLi
  const all=buying?[...quantities.keys()]:current?.ids??lists[mode]
  const category=i=>items[i].category
  const plannerText=shopping.map(j=>items[j.id]?.name+'\t'+j.qty).join('\n')
- const ids=all.join(',')
- useEffect(()=>{
-  const ctl=new AbortController()
-  const requested=ids?ids.split(','):[]
-  const batches=Array.from({length:Math.ceil(requested.length/50)},(_,i)=>requested.slice(i*50,i*50+50))
-  queueMicrotask(()=>{if(!ctl.signal.aborted){load(!!ids);fail(false)}})
-  if(!ids)return ()=>ctl.abort()
-  let partial=false
-  const get=async station=>{
-   for(const list of batches){
-    if(ctl.signal.aborted)return
-    if(!await refreshBatch(station,list,ctl.signal,update))partial=true
-   }
-  }
-  const timer=setTimeout(()=>Promise.all([get(CJ),get(JITA)]).then(()=>{if(!ctl.signal.aborted){load(false);fail(partial)}}),buying?400:0)
-  return ()=>{clearTimeout(timer);ctl.abort()}
- },[ids,tick,buying,update])
+ const refreshAll=()=>request([...quantities.keys(),...custom.flatMap(entry=>entry.ids)])
  const modifier=prefs.modifier??(prefs.purpose==='quote'?'none':'broker')
  const complete=all.map(i=>comparisonRow(items[i],cache,rate,quantities.get(i),localSide,jitaSide,fees,modifier))
  const rows=complete.filter(r=>(!group||r.category===group||r.role===group)&&[r.name,r.category,r.id].join(' ').toLowerCase().includes(search.toLowerCase().trim()))
@@ -172,7 +180,7 @@ function Markets({fees,market,cache,update,shopping,fmt,copy,Item,Modal,SearchLi
  <>{picker('cjSide','C-J6MT',localSide)}{picker('jitaSide','Jita 4-4',jitaSide)}</>
  <label>Modifier <select value={modifier} onChange={e=>set({modifier:e.target.value})}><option value="none">None</option><option value="broker">+ Broker fee</option></select></label>
  <label>Import rate (ISK/m³) <input className="rate" type="number" min="0" step="any" value={rateText} onChange={e=>set({freight:e.target.value})}/></label>
- <button onClick={()=>reload(tick+1)} disabled={busy||!all.length}>{busy?'Updating…':'Refresh both markets'}</button>
+ <button onClick={refreshAll} disabled={busy}>{busy?'Updating…':'Refresh both markets'}</button>
  </div>
  {buying&&<section className="card basket-input"><div className="row cardtitle"><h2>Shopping list</h2><div className="actions">
  {shopping.length>0&&<button className="bare" onClick={()=>set({basket:[text.trimEnd(),plannerText].filter(Boolean).join('\n')})}>Append planner list</button>}
@@ -184,12 +192,12 @@ function Markets({fees,market,cache,update,shopping,fmt,copy,Item,Modal,SearchLi
  {complete.length>0&&<div className="row basket-sales"><b>Whole list · sale after fees</b><span>C-J6MT {proceeds(CJ,localSide)}</span><span>Jita {proceeds(JITA,jitaSide)}</span></div>}
  <div className="two purchases">{basketList('C-J6MT')}{basketList('Jita')}</div>
  {unresolved.length>0&&<p className="warn">Unassigned · {unresolved.map(r=>r.name+' × '+fmt(r.qty)+' ('+[!r.local&&'C-J quote',!r.jita&&'Jita quote',!r.volume&&'volume',!valid&&'rate'].filter(Boolean).join(', ')+' missing)').join(' · ')}</p>}</>}
- <div className="quoteinfo">C-J6MT · Goonmetrics {oldest(CJ)} · Jita 4-4 · Fuzzwork checked {oldest(JITA)} {error&&<b className="warn"> · Refresh incomplete. Saved quotes shown where available.</b>}</div>
- <div className="marketform filter"><input aria-label="Search market items" placeholder="Item name or type ID" value={search} onChange={e=>query(e.target.value)}/><select aria-label="Filter category" value={group} onChange={e=>filter(e.target.value)}><option value="">All categories</option>{Array.from(new Set([...(mode===4?['Combat','Hauling','Mining']:mode===0?['Moon goo']:[]),...all.map(category)])).map(v=><option key={v}>{v}</option>)}</select><span>{rows.length} items · {rows.filter(r=>!r.ratio).length} missing comparisons</span><button className="bare" disabled={!rows.length} onClick={()=>open(allOpen?new Set():new Set(rows.map(r=>r.id)))}>{allOpen?'Collapse all':'Expand all'}</button></div>
+ <div className="quoteinfo">C-J6MT · Goonmetrics {oldest(CJ)} · Jita 4-4 · Fuzzwork checked {oldest(JITA)} {error&&<b className="warn"> · {error} refresh incomplete. Saved quotes shown where available.</b>}</div>
+ <div className="marketform filter"><input aria-label="Search market items" placeholder="Item name or type ID" value={search} onChange={e=>query(e.target.value)}/><select aria-label="Filter category" value={group} onChange={e=>filter(e.target.value)}><option value="">All categories</option>{Array.from(new Set([...(mode===5?['Combat','Hauling','Mining']:mode===0?['Moon goo']:[]),...all.map(category)])).map(v=><option key={v}>{v}</option>)}</select><span>{rows.length} items · {rows.filter(r=>!r.ratio).length} missing comparisons</span><button className="bare" disabled={!rows.length} onClick={()=>open(allOpen?new Set():new Set(rows.map(r=>r.id)))}>{allOpen?'Collapse all':'Expand all'}</button></div>
  <div className="scroll expanded"><table className={buying?'basket-prices':'category-prices'}>
  <colgroup>{Object.keys(columns).map(k=><col key={k} className={'price-'+k}/>)}</colgroup>
  <thead><tr>{Object.entries(columns).map(([k,title])=><th key={k}><button className="bare" onClick={()=>order([k,k===key?-dir:1])}>{title}{key===k?(dir===1?' ▲':' ▼'):''}</button></th>)}</tr></thead>
- <tbody>{rows.map(r=><Fragment key={r.id}><tr><td><button className="bare" aria-expanded={opened.has(r.id)} onClick={()=>toggle(r.id)}><span aria-hidden="true">{opened.has(r.id)?'−':'+'}</span>{marketItem(r)}</button></td><td>{buying?fmt(r.qty):r.category}</td><td>{money(r.volume)}</td><td>{money(r.local)}{cache[CJ]?.[r.id]?.[localSide+'Saved']&&<small> Saved</small>}</td><td>{money(r.jita)}{cache[JITA]?.[r.id]?.[jitaSide+'Saved']&&<small> Saved</small>}</td>{ratioCell(r.ratio)}<td>{money(r.delivered)}</td>{ratioCell(r.importRatio)}{buying&&<td>{r.destination}</td>}</tr>
+ <tbody>{rows.map(r=><Fragment key={r.id}><tr><td><button className="bare quote-toggle" aria-expanded={opened.has(r.id)} onClick={()=>toggle(r.id)}><span aria-hidden="true">{opened.has(r.id)?'−':'+'}</span>{marketItem(r)}</button></td><td>{buying?fmt(r.qty):r.category}</td><td>{money(r.volume)}</td><td>{money(r.local)}{cache[CJ]?.[r.id]?.[localSide+'Saved']&&<small> Saved</small>}</td><td>{money(r.jita)}{cache[JITA]?.[r.id]?.[jitaSide+'Saved']&&<small> Saved</small>}</td>{ratioCell(r.ratio)}<td>{money(r.delivered)}</td>{ratioCell(r.importRatio)}{buying&&<td>{r.destination}</td>}</tr>
  {opened.has(r.id)&&<tr><td colSpan={Object.keys(columns).length} className="detail"><div className="quote-detail">
  <div className="station-quotes">
  <div className="quote-labels"><b>Type {r.id}</b><span>Bid</span><span>Ask</span><span>Weekly volume</span></div>

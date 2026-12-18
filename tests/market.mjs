@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {JITA,CJ} from '../lib/pricing.mjs'
-import {fuzzQuotes,cjQuotes,mergeStation,restoreQuotes,refreshBatch} from '../lib/market.mjs'
+import {fuzzQuotes,cjQuotes,mergeStation,restoreQuotes,refreshBatch,refreshComparison} from '../lib/market.mjs'
 import {GET} from '../app/api/market/route.ts'
 const ids=['34'],prior={34:{buy:2,sell:4,updated:'2026-10-01',source:'Fuzzwork'}}
 const raw={34:{buy:{max:'3.76'},sell:{min:'3.87'}}}
@@ -44,4 +44,29 @@ test('Failed refresh leaves last good estimates identified as saved',async t=>{
  assert.equal(await refreshBatch(JITA,ids,new AbortController().signal,fn=>cache=fn(cache)),false)
  assert.equal(cache[JITA][34].sell,4)
  assert.equal(cache[JITA][34].sellSaved,true)
+})
+test('A comparison cycle deduplicates presets and saved IDs across both markets',async t=>{
+ const ids=Array.from({length:102},(_,i)=>String(i+1))
+ const market={lists:[ids.slice(0,30),ids.slice(30,99)],items:Object.fromEntries(ids.map(id=>[id,{}]))}
+ const seen={[JITA]:[],[CJ]:[]}
+ const mock=t.mock.method(globalThis,'fetch',async path=>{
+  const q=new URL(path,'https://test').searchParams
+  const list=q.get('ids').split(',')
+  assert.ok(list.length<=50)
+  seen[q.get('station')].push(...list)
+  return Response.json(Object.fromEntries(list.map(id=>[id,{buy:3,sell:4}])))
+ })
+ let cache={}
+ const cycle=()=>refreshComparison(market,['75','100','101','102','bad','100'],new AbortController().signal,fn=>cache=fn(cache))
+ assert.deepEqual(await cycle(),[])
+ for(const station of [JITA,CJ])assert.deepEqual(seen[station],ids)
+ assert.equal(mock.mock.callCount(),6)
+ assert.deepEqual(await cycle(),[])
+ assert.equal(mock.mock.callCount(),12)
+})
+test('A C-J outage is reported separately and leaves Jita usable',async t=>{
+ t.mock.method(globalThis,'fetch',async path=>path.includes('station='+CJ)?new Response(null,{status:503}):Response.json(prior))
+ let cache={}
+ assert.deepEqual(await refreshComparison({lists:[ids],items:{}},[],new AbortController().signal,fn=>cache=fn(cache)),[CJ])
+ assert.equal(cache[JITA][34].sell,4)
 })

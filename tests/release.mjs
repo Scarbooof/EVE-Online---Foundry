@@ -163,6 +163,8 @@ test('Surplus row prices use spare units at the selected market and missing pric
  assert.equal(calc().surplus,22)
  surplus.push({id:36,spare:1})
  const {surplusRows}=calc()
+ assert.deepEqual(surplusRows.map(j=>j.volume),surplus.map(j=>j.spare*db[j.id].vol))
+ assert.deepEqual(sortedSurplus(surplusRows,["unit",1]).map(j=>j.unit),[3,4,null])
  assert.deepEqual(sortedSurplus(surplusRows,['price',1]).map(j=>j.price),[6,16,null])
  assert.deepEqual(sortedSurplus(surplusRows,['price',-1]).map(j=>j.price),[16,6,null])
 })

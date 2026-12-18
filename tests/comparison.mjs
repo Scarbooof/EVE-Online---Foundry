@@ -6,15 +6,15 @@ import preset from '../lib/preset.json' with {type:'json'}
 import {catalog,parseBasket,comparisonRow,ratioBand} from '../lib/comparison.mjs'
 import {CJ,JITA} from '../lib/pricing.mjs'
 const market=catalog(data,db),{lists,items}=market
-test('Five complete watchlists in production and hull size order',()=>{
- assert.deepEqual(lists.map(l=>l.length),[38,62,36,49,101])
- assert.equal(new Set(lists.flat()).size,286)
+test('Six complete watchlists in production and hull size order',()=>{
+ assert.deepEqual(lists.map(l=>l.length),[30,53,36,62,49,101])
+ assert.equal(new Set(lists.flat()).size,331)
  for(const l of lists)assert.ok(l.every((id,i)=>items[id].volume>0&&(!i||items[id].rank>=items[l[i-1]].rank)))
- for(const id of preset.ships)assert.ok(lists[4].includes(String(id)))
- for(const [id,v] of Object.entries(db))if(v.kind==='reaction')assert.equal(lists[1].includes(id),v.group!==712&&!v.name.startsWith('Unrefined '),v.name)
- for(const [id,[name,vol,g,ship]] of Object.entries(data.types))if(ship)assert.equal(lists[4].includes(id),!!db[id]?.copies&&![902,4594,5120].includes(g),name)
- assert.equal(lists[0].filter(i=>items[i].category==='Tier 4 PI').length,8)
- assert.deepEqual([...new Set(lists[4].map(i=>items[i].role))],['Combat','Hauling','Mining'])
+ for(const id of preset.ships)assert.ok(lists[5].includes(String(id)))
+ for(const [id,v] of Object.entries(db))if(v.kind==='reaction')assert.equal(lists[3].includes(id),v.group!==712&&!v.name.startsWith('Unrefined '),v.name)
+ for(const [id,[name,vol,g,ship]] of Object.entries(data.types))if(ship)assert.equal(lists[5].includes(id),!!db[id]?.copies&&![902,4594,5120].includes(g),name)
+ assert.equal(lists[0].filter(i=>items[i].category==='Tier 4 PI').length,0)
+ assert.deepEqual([...new Set(lists[5].map(i=>items[i].role))],['Combat','Hauling','Mining'])
  assert.equal(items['12005'].volume,10000)
 })
 test('Shopping list accepts pasted rows, merges repetitions, reports mistakes',()=>{
@@ -63,7 +63,7 @@ test('Every comparison item has a bundled PNG icon',()=>{
 })
 
 test('Invention includes the full CCP research equipment groups in order',()=>{
- const entries=lists[3].map(id=>items[id])
+ const entries=lists[4].map(id=>items[id])
  assert.deepEqual(entries.map(r=>r.category),[...Array(8).fill('Decryptors'),...Array(23).fill('Datacores'),...Array(18).fill('Ancient relics')])
  for(const quality of ['Intact','Malfunctioning','Wrecked'])assert.equal(entries.filter(r=>r.name.includes(quality)).length,6)
  assert.ok(entries.some(r=>r.name==='Accelerant Decryptor'))
@@ -76,20 +76,20 @@ test('Preset filters leave special ships and unrefined materials available for m
  const basket=parseBasket(hidden.join('\n'),market)
  assert.equal(basket.quantities.size,hidden.length)
  for(const id of basket.quantities.keys())assert.ok(!lists.flat().includes(id))
- for(const name of ['Ishtar','Hawk','Babaroga','Crane','Hulk'])assert.ok(lists[4].includes(market.names.get(name.toLowerCase())))
- assert.ok(lists[0].slice(-8).every(i=>items[i].category==='Tier 4 PI'))
+ for(const name of ['Ishtar','Hawk','Babaroga','Crane','Hulk'])assert.ok(lists[5].includes(market.names.get(name.toLowerCase())))
+ assert.deepEqual(lists[1].map(i=>items[i].category),[...Array(8).fill('Tier 4 PI'),...Array(21).fill('Tier 3 PI'),...Array(24).fill('Tier 2 PI')])
  assert.ok(lists[2].slice(7,11).every(i=>items[i].category==='Fuel blocks'))
 })
 
 test('Ice products, reaction exclusions and mining command destroyers',()=>{
  const ice=lists[2].map(i=>items[i]).filter(r=>r.category==='Ice products')
  assert.deepEqual(ice.map(r=>r.name),['Helium Isotopes','Hydrogen Isotopes','Nitrogen Isotopes','Oxygen Isotopes','Heavy Water','Liquid Ozone','Strontium Clathrates'])
- const mining=lists[4].map(i=>items[i]).filter(r=>r.role==='Mining')
+ const mining=lists[5].map(i=>items[i]).filter(r=>r.role==='Mining')
  assert.deepEqual(mining.map(r=>r.name),['Endurance','Prospect','Outrider','Hulk','Mackinaw','Skiff'])
  assert.equal(mining[2].category,'Mining · Command Destroyer')
  assert.equal(items[market.names.get('bifrost')].role,'Combat')
  const booster=market.names.get('pure standard blue pill booster')
- assert.ok(booster&&!lists[1].includes(booster))
+ assert.ok(booster&&!lists[3].includes(booster))
  assert.equal(parseBasket('Pure Standard Blue Pill Booster 5',market).quantities.get(booster),5)
 })
 
