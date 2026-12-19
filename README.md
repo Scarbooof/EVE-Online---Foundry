@@ -1,4 +1,4 @@
-# Foundry 1.3.2
+# Foundry 1.3.3
 
 An EVE Online industry planner for manufacturing, reactions, invention, copying, material trees, inventory, job scheduling and market comparisons between C-J6MT and Jita.
 
@@ -52,7 +52,7 @@ npm run build
 python scripts/package.py
 ```
 
-The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.3.2-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
+The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.3.3-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
 
 For a Git-connected Pages build, use Node 24, build command `npm run build` and output directory `dist`. The build includes a Worker for /api/market. Static hosting alone, including GitHub Pages, cannot run that endpoint.
 
@@ -60,7 +60,14 @@ For a Git-connected Pages build, use Node 24, build command `npm run build` and 
 
 EVE Online and associated game data and artwork belong to CCP Games. Foundry is an independent fan project. Jita 4-4 station quotes come from Fuzzwork. C-J6MT quotes and weekly movement come from Goonmetrics. Charts show the last three calendar months of completed daily highs in The Forge from CCP ESI. Missing trading days are left blank. Third-party dependencies retain their respective licenses.
 
-## Version 1.3.2
+## Version 1.3.3
+
+Production inventory now uses all available stock. Existing On hand entries carry over. Reserve entries are discarded. Manufacturing sits beside Reaction, and Invention sits beside Market. The science fields are now labelled Invention index and Copying index.
+
+Industry config now includes credits, separate Scheduling and Market cards and a Capital fee selector. Normal uses the configured market fees. Zero waives sales tax and broker fees for capital hulls, including freighters and supercapitals. Components and job costs retain their usual fees.
+
+Tree view shows Steps and Types beside zoom after selection. Types balances groups across columns to make the fitted diagram larger.
+
 
 Category actions and Tree view controls now sit beside their page titles. Structure editors group the delete icon with the move arrows. Planner widths and main tabs stay stable when results appear.
 

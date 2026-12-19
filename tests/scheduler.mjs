@@ -16,12 +16,12 @@ test('Explicit orders consume the actual scheduled inputs, recursively',()=>{
  assert.equal(buy(r,16633),job(r,16659).total*100)
  assert.equal(buy(r,4247),5*(2296+2067+job(r,16659).total+job(r,16655).total))
 })
-test('Shared components consume stock once, protect reserves and aggregate demand',()=>{
- const r=run({targets:{16683:8,16678:11},stock:'Hexite\t300\nHexite 200',reserve:'Hexite\t100'},{reaction:2})
+test('Shared components aggregate demand and consume all available stock once',()=>{
+ const r=run({targets:{16683:8,16678:11},stock:'Hexite\t300\nHexite 200'},{reaction:2})
  assert.equal(job(r,16665).gross,1900)
- assert.equal(job(r,16665).need,8)
- assert.equal(job(r,16665).spare,100)
- assert.equal(job(r,16665).taken,400)
+ assert.equal(job(r,16665).need,7)
+ assert.equal(job(r,16665).spare,0)
+ assert.equal(job(r,16665).taken,500)
 })
 test('Rounding is per slot and enforces one unit per run',()=>{
  assert.equal(units(1,11,.5),11)
@@ -571,10 +571,10 @@ test('Old row edits cannot silently affect automatic jobs or explicit blueprint 
  assert.deepEqual([j.eff.me,j.eff.te,j.slots,j.runs],[7,12,10,1])
 })
 test('Shopping volume uses remaining purchases and numeric sorting keeps missing prices last',()=>{
- const r=run({targets:{12005:3},stock:'Vexor 2',reserve:'Vexor 1'},profile)
+ const r=run({targets:{12005:3},stock:'Vexor 2'},profile)
  const hull=r.shopping.find(j=>j.id==='626')
- assert.equal(hull.qty,2)
- assert.equal(hull.volume,20000)
+ assert.equal(hull.qty,1)
+ assert.equal(hull.volume,10000)
  const rows=[{id:34,qty:30,volume:0.3},{id:35,qty:2,volume:0.02},{id:36,qty:100,volume:1}]
  const price=id=>({34:2,35:10})[id]
  for(const [key,direction,expected] of [['volume',1,[35,34,36]],['unit',-1,[35,34,36]],['estimated',-1,[34,35,36]],['unit',1,[34,35,36]]]){

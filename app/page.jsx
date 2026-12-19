@@ -7,7 +7,7 @@ import StageEditor from "./stage-editor"
 import {batchSlots,scheduleBatches,plan,defaults,empty,example,parseList,parseOrders,orderText} from '../lib/plan.mjs'
 import {MarketChoices,Activity,Taxes} from './industry'
 import {adjusted,blueprint,decryptors} from '../lib/industry.mjs'
-import {estimates,sortedShopping,purchasePrice,sortedResults,summaryISK as money} from '../lib/pricing.mjs'
+import {estimates,sortedShopping,purchasePrice,marketFees,sortedResults,summaryISK as money} from '../lib/pricing.mjs'
 import TreeView from './tree-view'
 import Comparison,{useComparison} from './comparison'
 import PriceLink from './price-link'
@@ -144,7 +144,7 @@ function Planner(){
  // Scenario prices belong to this calculation only, never to saved settings.
  const [salePrices,setSalePrices]=useState({})
  const [stageSort,setStageSort]=useState({})
- const [db,setDB]=useState(null),[p,setP]=useState(empty),[c,setC]=useState(loadout),[view,show]=useState(false),[tab,select]=useState(0),[stockTab,st]=useState('stock'),[modal,open]=useState(''),[text,edit]=useState(''),[notice,tell]=useState(''),[sortShopping,setShoppingSort]=useState(['name',1]),[folded,fold]=useState({}),[cache,update]=useState(()=>restoreQuotes(snap)),[tick,refresh]=useState(0),[busy,loading]=useState(false),[fail,failed]=useState(false),[saved,save]=useState({}),[fatal,stop]=useState(false)
+ const [db,setDB]=useState(null),[p,setP]=useState(empty),[c,setC]=useState(loadout),[view,show]=useState(false),[tab,select]=useState(0),[modal,open]=useState(''),[text,edit]=useState(''),[notice,tell]=useState(''),[sortShopping,setShoppingSort]=useState(['name',1]),[folded,fold]=useState({}),[cache,update]=useState(()=>restoreQuotes(snap)),[tick,refresh]=useState(0),[busy,loading]=useState(false),[fail,failed]=useState(false),[saved,save]=useState({}),[fatal,stop]=useState(false)
  const [quotes]=useState(()=>quoteLoader(update))
  const manual=useRef(false),adjustedRequest=useRef(null)
  const timer=useRef(),fileInput=useRef(),destination=useRef(false)
@@ -169,7 +169,7 @@ function Planner(){
  if(ctrl.signal.aborted)return
  try{const state=JSON.parse(localStorage.getItem(key));if(state){const previous=state.p
  const untouched=previous?.demo&&JSON.stringify(previous.targets)===JSON.stringify(example().targets)&&!Object.keys(previous.tune||{}).length
- if(previous)delete previous.tune
+ if(previous){delete previous.tune;delete previous.reserve}
  setP(untouched?{...previous,targets:{},orders:{},demo:false}:previous??empty());setC({...defaults,...upgradeHullSettings(state.stageLayoutVersion?state.c:restoreStageDefaults(state.c)),...(state.c.split===false&&state.c.slots?{manufacturing:state.c.slots,reaction:state.c.slots,split:undefined,slots:undefined}:{})});save(state.saved||{})
  const restored=restoreQuotes(snap,state.cache)
  quotes.remember(restored)
@@ -237,7 +237,7 @@ function Planner(){
  if(!db)return <center>{fatal?<button onClick={()=>location.reload()}>Retry loading blueprints</button>:'Loading industry data…'}</center>
  const r=result
  const anyClosed=r.stages?.some(s=>folded[s.number]!==false)
- const change=next=>{if(next.targets||'stock' in next||'reserve' in next)submitted(false);setP(last=>({...last,...(next.targets?{demo:false}:{}),...next}))}
+ const change=next=>{if(next.targets||'stock' in next)submitted(false);setP(last=>({...last,...(next.targets?{demo:false}:{}),...next}))}
  // Planner calculations and browser persistence only observe the committed config.
  const config=next=>{
   if(next.saleMarket||next.saleSide)setSalePrices({})
@@ -246,7 +246,7 @@ function Planner(){
  }
  const close=()=>{open('');setIncoming(null)}
  const popup=m=>{edit('');open(m)}
- const inventory=r[stockTab]||parseList(p[stockTab],db),jobs=r.jobs||[]
+ const inventory=r.stock||parseList(p.stock,db),jobs=r.jobs||[]
  function editProducts(productText){
   const {data:targets,orders}=parseOrders(productText,db)
   change({productText,targets,orders});select(0);fold({})
@@ -255,9 +255,9 @@ function Planner(){
   editProducts(products.split(/\r?\n/).filter((_,n)=>n!==line).join('\n'))
  }
  function removeStock(id){
-  change({[stockTab]:p[stockTab].split(/\r?\n/).filter(line=>!parseList(line,db).data[id]).join('\n')})
+  change({stock:p.stock.split(/\r?\n/).filter(line=>!parseList(line,db).data[id]).join('\n')})
  }
- const price=id=>purchasePrice(cache[c.market]?.[id]?.[c.side]||null,c.side,c)
+ const price=id=>purchasePrice(cache[c.market]?.[id]?.[c.side]||null,c.side,marketFees(c,db[id]))
  const shopping=sortedShopping(r.shopping||[],db,price,sortShopping)
  const summary=estimates(p,db,{...c,salePrices},{shopping,fees:r.fees,surplus:r.surplus},cache)
  const sales=sortedResults(summary.outputs.map(j=>({...j,name:db[j.id].name})),saleSort)
@@ -329,11 +329,8 @@ function Planner(){
 
 
  const list=Object.keys(p.targets)
- const errors=recognized.bad.slice(0,4),stockErrors=[]
- for(const kind of ['stock','reserve']){
-  const parsedStock=kind===stockTab?inventory:parseList(p[kind],db)
-  if(parsedStock.bad.length)stockErrors.push((kind==='stock'?'On hand':'Reserve')+' · Check '+parsedStock.bad.slice(0,3).join(', '))
- }
+ const errors=recognized.bad.slice(0,4)
+ const stockErrors=inventory.bad.length?['Check '+inventory.bad.slice(0,3).join(', ')]:[]
  const tree=view==='tree',compare=view==='market',invention=view==='invention'
 
  return <>
@@ -364,9 +361,8 @@ function Planner(){
  <div className="actions"><button className="bare" disabled={!list.length&&!products} onClick={()=>{change({productText:'',targets:{},orders:{}});select(0);fold({})}}><Trash2/>Clear All</button><button className="primary" onClick={()=>popup('Add product')}><Plus/>Add product</button></div></div>
  <EntryBox db={db} label="Products" data={p.targets} rows={recognized.rows} value={products} write={editProducts} remove={removeProduct} warning={errors}><button className="primary" disabled={!list.length||errors.length>0||stockErrors.length>0} onClick={()=>{setSalePrices({});submitted(true);refresh(tick+1);select(0);fold({})}}>Calculate</button></EntryBox>
  </section>
- <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><button className="bare" disabled={!p[stockTab]} onClick={()=>change({[stockTab]:''})}><Trash2/>Clear All</button><div className="seg">{['stock','reserve'].map((k,i)=><button key={k} className={stockTab===k?'selected':''} onClick={()=>st(k)}>{i?'Reserve':'On hand'}</button>)}</div>
- </div></div>
- <EntryBox key={stockTab} db={db} label={stockTab==='stock'?'Inventory on hand':'Stock to reserve'} data={inventory.data} value={p[stockTab]} write={value=>change({[stockTab]:value})} remove={removeStock} warning={stockErrors}/></section>
+ <section className="card entries"><div className="row cardtitle"><h2><Warehouse/>Inventory</h2><div className="actions"><button className="bare" disabled={!p.stock} onClick={()=>change({stock:''})}><Trash2/>Clear All</button></div></div>
+ <EntryBox db={db} label="Inventory" data={inventory.data} value={p.stock} write={value=>change({stock:value})} remove={removeStock} warning={stockErrors}/></section>
  </div>
  <div className="calcbar"><MarketChoices {...{c,config}}/><button disabled={busy||!ready||!saleIds} onClick={()=>{setSalePrices({});manual.current=true;refresh(tick+1)}}>{busy&&saleIds?'Updating…':'Refresh prices'}</button>
  {ready&&list.length>0&&!r.error&&(ratesMissing||missing||unpriced||summary.missingSurplus||r.fees==null||fail||(!busy&&usingSaved))&&<span className="warn planner-warning">{ratesMissing&&'Some jobs use a 0% system index. '}{missing>0&&missing+' material prices missing. '}{unpriced>0&&unpriced+' sale prices missing. '}{summary.missingSurplus>0&&summary.missingSurplus+' surplus prices missing. '}{r.fees==null&&'Some jobs lack adjusted prices. '}{!busy&&(usingSaved?'Some estimates use saved market prices.':fail?'Market refresh incomplete.':'')}</span>}
@@ -391,14 +387,14 @@ function Planner(){
  </>:tab===1?<><div className="row strip">Total volume · {totalVolume(shopping)} m³</div>
  <div className="scroll"><table className="shopping"><thead><tr>
  <SortHeaders columns={{name:'Material',gross:'Required',qty:'To buy',volume:'Volume (m³)',unit:'Unit price (ISK)',estimated:'Total price (ISK)'}} sort={sortShopping} change={setShoppingSort}/>
- </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id} sub={j.keep?'Reserve '+fmt(j.keep):''}/></td><td>{fmt(j.gross)}</td><td className="accent">{fmt(j.qty)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
+ </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id}/></td><td>{fmt(j.gross)}</td><td className="accent">{fmt(j.qty)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
  {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:tab===2?<Sales {...{db,sales,saleSort,setSaleSort,salePrices,setSalePrices}}/>:<>
  <div className="row strip">Total volume · {totalVolume(extra)} m³</div>
  {extra.length?<div className="scroll"><table><thead><tr><SortHeaders columns={surplusHeaders} sort={surplusSort} change={setSurplusSort}/></tr></thead>
  <tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td className="accent">{fmt(j.spare)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.price)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}</>}
  </section></>:null}
  </>}
- <footer><a href="#top">Back to top</a><span><b>Foundry 1.3.2</b> · Last updated <time dateTime="2026-12-19">19 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
+
  </main>
  {modal&&<Modal title={modal} close={close}>
  {issue&&<p className="warn" role="alert">{issue}</p>}
@@ -478,7 +474,15 @@ function Capacity({c,config}){
  </select></label></div></>
 }
 function Config({c,config,db}){
- return <div className="configs">{['Manufacturing','Reaction','Invention'].map(activity=><Activity key={activity} {...{activity,c,config,Field,Modal}}/>)}<section className="card"><h2>Scheduling and Market</h2><Capacity {...{c,config}}/><Taxes {...{c,config,Field}}/></section>
+ return <div className="configs">
+ <section className="card credits"><h2>Version 1.3.3</h2>
+ <div>Ideation by Scarbooof · Made by G (ChatGPT)</div>
+ <a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a>
+ <a href="https://github.com/Scarbooof/EVE-Online---Foundry" target="_blank" rel="noreferrer">Foundry on GitHub</a>
+ </section>
+ <section className="card activity"><h2>Scheduling</h2><Capacity {...{c,config}}/></section>
+ {['Reaction','Manufacturing','Invention'].map(activity=><Activity key={activity} {...{activity,c,config,Field,Modal}}/>)}
+ <section className="card activity"><h2>Market</h2><Taxes {...{c,config,Field}}/></section>
  <section className="card sourcing"><h2 title="Item overrides take priority. Explicit targets are always built."><ShoppingCart/>Buy instead of build</h2>
  <div className="checks">{sourcingTypes.map(type=><label key={type}><input type="checkbox" checked={c.buyTypes.includes(type)} onChange={e=>config({buyTypes:e.target.checked?[...c.buyTypes,type]:c.buyTypes.filter(k=>k!==type)})}/>{productionTypes[type]}</label>)}</div></section>
  <Overrides {...{db,c,config,Item,SearchList}}/>

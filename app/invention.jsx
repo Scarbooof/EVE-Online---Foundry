@@ -133,8 +133,8 @@ function PlanMessages({result,db,c,cache,esi,busy,failure}){
  const savedQuote=shopping.some(r=>cache[c.market]?.[r.id]?.[c.side+'Saved'])
  return <div className="inv-info planner-warning">
  {!jobs.length&&<span>Inventory covers all requested copies.</span>}
- {jobs.length>0&&!c.invention.index&&<span className="warn">Invent index is 0%.</span>}
- {copies.length>0&&!c.copyIndex&&<span className="warn">Copy index is 0%.</span>}
+ {jobs.length>0&&!c.invention.index&&<span className="warn">Invention index is 0%.</span>}
+ {copies.length>0&&!c.copyIndex&&<span className="warn">Copying index is 0%.</span>}
  {jobs.length>0&&!esi.live&&<span>Using bundled adjusted prices.</span>}
  {!busy&&(failure||purchase==null||savedQuote)&&<span className="warn">{purchase==null?'Missing material prices. Totals are incomplete.':failure?'Market refresh incomplete.':'Some estimates use saved prices.'}</span>}
  {missing.length>0&&<span className="warn">Missing adjusted prices for {missing.join(', ')}. Installation costs are incomplete.</span>}

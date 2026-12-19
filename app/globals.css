@@ -62,10 +62,10 @@ tbody tr:hover,tr.open{background:#f0f6fd}
 .targets select{min-height:25px;height:25px;padding-block:0;font-size:.875rem}
 .targets select{max-width:120px}
 .count{width:55px}
-.foot,.strip,.source,.comparison p,.quoteinfo,details,footer,small,.muted,.trim small,.detail p,.configs p,dialog p{font-size:.875rem;color:var(--sub)}
+.foot,.strip,.source,.comparison p,.quoteinfo,details,small,.muted,.trim small,.detail p,.configs p,dialog p{font-size:.875rem;color:var(--sub)}
 .foot,.strip,.source,.tools,details{padding:7px 12px}
-.stocks{display:flex;flex-direction:column;align-self:stretch}
-.stocks textarea{width:calc(100% - 22px);margin:10px 11px 0;flex:1;min-height:108px}
+
+
 .seg{gap:0}.seg button{min-height:24px;padding:2px 9px;background:white;color:var(--link)}
 .seg button+button{border-left:0}
 .seg .selected{background:#dae7f4;color:#173d63;font-weight:bold}
@@ -135,7 +135,6 @@ dialog input,.find input{flex:1}
 .matches button:hover{background:#e9f1fa}
 .blank,center{padding:28px;text-align:center;color:var(--sub);font-size:.9rem}
 .blank button{margin-left:12px}
-footer{display:flex;justify-content:space-between;margin:20px 0;padding-top:9px;border-top:1px solid #bac4cf;gap:14px;flex-wrap:wrap}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#ffffeb;padding:10px 18px;border:1px solid #9f955e;z-index:5}
 .warn{color:#a03c16}
 .marketnav{border-bottom:1px solid #9fafbf}
@@ -169,7 +168,7 @@ footer{display:flex;justify-content:space-between;margin:20px 0;padding-top:9px;
 .xml{padding:12px;border:1px solid var(--line);font-size:.875rem;margin:10px 0}
 .xml a{margin-left:15px}.xml textarea{margin:10px 0}
 @media(max-width:1100px){
-.two{grid-template-columns:minmax(0,1fr)}.stocks textarea{height:96px;min-height:90px;flex:auto}.bar{gap:18px}.market label{display:none}nav{gap:18px}.stats .metric span small{display:block;margin-right:0}.targets select{max-width:145px}
+.two{grid-template-columns:minmax(0,1fr)}.bar{gap:18px}.market label{display:none}nav{gap:18px}.stats .metric span small{display:block;margin-right:0}.targets select{max-width:145px}
 }
 @media(max-width:780px){
 .bar{gap:8px 12px;flex-wrap:wrap;padding-top:6px}.logo{font-size:1.4rem}nav{order:3;flex-basis:100%;gap:18px}nav button,.tabs button,.marketnav button{font-size:.875rem}.heading h1{font-size:1.4rem}.wrap{width:96%}.heading{margin:10px auto}
@@ -226,7 +225,7 @@ dialog p{overflow-wrap:anywhere}
 .recognized td:first-child{white-space:normal;min-width:110px}
 .recognized td:last-child{width:32px}
 .recognized :is(th,td):is(:nth-child(3),:nth-child(4)){text-align:left}
-@media(max-width:460px){.entries .cardtitle{flex-wrap:wrap;gap:5px}.entries .seg button{padding-inline:5px}}
+@media(max-width:460px){.entries .cardtitle{flex-wrap:wrap;gap:5px}}
 .product-form .row{gap:12px;flex-wrap:wrap}
 .product-form .item{font-weight:bold}
 .product-form .order-preview{background:#f2f5f8;border:1px solid var(--line);padding:8px 10px;color:var(--ink);margin:12px 0 16px}
@@ -273,7 +272,7 @@ dialog .list-input .recognized.expanded{max-height:34vh}
 .theme-choice{display:inline-flex;gap:5px;align-items:center;cursor:pointer;font-size:.875rem}
 html.black{color-scheme:dark;--ink:#e8edf4;--link:#93c9ff;--sub:#b1bfce;--gray:#15191f;--blue:#182c41;--line:#363e49;background:#000}
 .black body,.black header{background:#000}
-.black :is(header,th,td,footer,.marketnav,.matches button.bare,button.stage,dialog){border-color:var(--line)}
+.black :is(header,th,td,.marketnav,.matches button.bare,button.stage,dialog){border-color:var(--line)}
 .black :is(h1,.logo,th,.comparison th button,.stage,.seg .selected){color:var(--ink)}
 .black :is(input,select,textarea,dialog,.trend,.structure-actions,.seg button){background-color:#0d1014;border-color:#475463}
 .black :is(input,textarea)::placeholder{color:#98a7b7}
@@ -341,7 +340,6 @@ html.black{color-scheme:dark;--ink:#e8edf4;--link:#93c9ff;--sub:#b1bfce;--gray:#
 @container(max-width:300px){.sourcing .checks{grid-template-columns:1fr}}
 dialog section>.row:first-child{position:sticky;top:0;z-index:3}
 dialog button[aria-label="Close"]{min-width:30px;min-height:30px}
-footer{flex-wrap:wrap;gap:10px}
 
 /* Action controls share a neutral surface. Navigation keeps its tab styling. */
 button:is(.bare,.icon):not(.stage),.jobs th button.bare,.shopping th button.bare,.comparison th button.bare {
@@ -426,7 +424,6 @@ dialog[aria-label$="character skills"] .fields{column-gap:28px;row-gap:6px}
 .activity>.actions{gap:8px}
 .activity>.fields{margin-bottom:0}
 .activity>p{color:var(--sub)}
-.charges{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin-bottom:0}
 dialog[aria-label$="character skills"] select{min-width:56px}
 dialog[aria-label$="character skills"] label.row{gap:8px;min-width:0;font-size:.875rem}
 dialog[aria-label$="character skills"] .seg{width:fit-content}
@@ -460,7 +457,9 @@ dialog[aria-label="Manufacturing structures and rigs"],dialog[aria-label="Manufa
 .tree-picker.picked{flex:0 1 auto;max-width:100%}
 .tree-picker>button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .tree-tools{margin-left:auto}
-.tree-tools button:nth-child(2){width:56px}
+.tree-tools .seg{margin-right:8px}
+.tree-tools .seg button{min-height:32px;min-width:70px;padding:4px 12px;font-size:.95rem}
+.tree-tools .zoom-value{width:56px}
 .tree-search{position:relative;z-index:4}
 .tree-search.floating{position:absolute;width:min(460px,70vw);top:calc(100% + 6px);background:var(--paper);padding:10px;border:1px solid var(--line)}
 .tree-search .find{margin:0}
@@ -497,3 +496,6 @@ button.delete-structure:hover{color:#b02323;border-color:currentColor}
  .tree-picker.picked:has(.floating){flex-basis:100%}
  .tree-search.floating{left:0;width:100%}
 }
+main.wrap{padding-bottom:18px}
+.configs .credits{display:flex;flex-direction:column;align-items:flex-start;gap:10px;font-size:.925rem}
+.configs .credits h2{align-self:stretch;margin-bottom:4px}

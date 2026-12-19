@@ -8,9 +8,10 @@ function path(a,b){
  return 'M'+a.x+' '+a.y+' C'+(a.x+bend)+' '+a.y+' '+(a.x===b.x?b.x+bend:b.x-bend)+' '+b.y+' '+b.x+' '+b.y
 }
 
-function Diagram({db,id,types,Item,active}){
+function Diagram({db,id,types,group,Item,active}){
  const graph=useMemo(()=>tree(db,id),[db,id])
- const plan=useMemo(()=>layout(graph,types),[graph,types])
+ const [aspect,setAspect]=useState(1.8)
+ const plan=useMemo(()=>layout(graph,types,aspect),[graph,types,aspect])
  const viewport=useRef(null),drag=useRef(null)
  const [pos,move]=useState(plan.positions),[hot,highlight]=useState(null)
  const [camera,set]=useState({x:0,y:0,k:1})
@@ -23,6 +24,10 @@ function Diagram({db,id,types,Item,active}){
   const k=Math.min(1,(w-10)/(right-left),(h-10)/(bottom-top))
   set({k,x:Math.max(4-left*k,(w-(right+left)*k)/2),y:(h-(bottom+top)*k)/2})
  }
+ useLayoutEffect(()=>{
+  const el=viewport.current
+  if(types&&el.clientHeight)setAspect(el.clientWidth/el.clientHeight)
+ },[types])
  useLayoutEffect(()=>{fit(plan.positions)},[plan])
  useEffect(()=>{if(!active){drag.current=null;highlight(null)}},[active])
  function zoom(factor,x,y){
@@ -61,8 +66,9 @@ function Diagram({db,id,types,Item,active}){
  }
  return <>
  <div className="tree-tools">
+ <div className="seg">{['Steps','Types'].map((label,i)=><button key={label} aria-pressed={types===!!i} className={types===!!i?'selected':''} onClick={()=>group(!!i)}>{label}</button>)}</div>
  <button title="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>
- <button title="Actual size" onClick={()=>zoom(1/camera.k)}>{Math.round(camera.k*100)}%</button>
+ <button className="zoom-value" title="Actual size" onClick={()=>zoom(1/camera.k)}>{Math.round(camera.k*100)}%</button>
  <button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.25)}><Plus/></button>
  <button onClick={()=>fit(pos)}><Maximize/>Fit</button>
  <button onClick={()=>{move(plan.positions);fit(plan.positions)}}><RotateCcw/>Reset</button>
@@ -99,7 +105,6 @@ export default function TreeView({db,Item,SearchList,active}){
  {(visited||active)&&(!id||search)&&<div className={'tree-search'+(id?' floating':'')} onKeyDown={e=>{if(e.key==='Escape')open(false)}}>
  <SearchList db={db} emptyStart onPick={v=>{pick(v);open(false)}}/></div>}
  </div>
- <div className="seg">{['Steps','Types'].map((label,i)=><button key={label} aria-pressed={types===!!i} className={types===!!i?'selected':''} onClick={()=>group(!!i)}>{label}</button>)}</div>
- {id&&<Diagram key={id+':'+types} {...{id,db,Item,types,active}}/>}
+ {id&&<Diagram key={id+':'+types} {...{id,db,Item,types,group,active}}/>}
  </section>
 }

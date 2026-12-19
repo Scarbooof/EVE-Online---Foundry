@@ -153,6 +153,7 @@
   ],
   "saleTax": 3.375,
   "brokerFee": 2,
+  "capitalFee": "normal",
   "blackTheme": false,
   "priority": "time",
   "manufacturing": 10,

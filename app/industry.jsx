@@ -102,8 +102,8 @@ export function Activity({activity,c,config,Field,Modal}){
  <Field label="Structure tax %" value={c[tax]} min={0} max={100} decimal onChange={v=>config({[tax]:v})}/>
  {inv&&<label className="field">Invention multiplier<select value={c.inventionMultiplier} onChange={e=>config({inventionMultiplier:Number(e.target.value)})}>
  {[1,1.25,1.5].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>}
- <Field label={(inv?'Invent':activity)+' index %'} value={inv?c.invention.index:c[index]} min={0} max={100} decimal onChange={v=>config(inv?{invention:{...c.invention,index:v}}:{[index]:v})}/>
- {inv&&<Field label="Copy index %" decimal min={0} max={100} value={c.copyIndex} onChange={copyIndex=>config({copyIndex})}/>}
+ <Field label={activity+' index %'} value={inv?c.invention.index:c[index]} min={0} max={100} decimal onChange={v=>config(inv?{invention:{...c.invention,index:v}}:{[index]:v})}/>
+ {inv&&<Field label="Copying index %" decimal min={0} max={100} value={c.copyIndex} onChange={copyIndex=>config({copyIndex})}/>}
  </div>
  {editing&&<Modal title={activity+' '+title} close={close}>
  {editing==='skills'?<CharacterSkills {...{c,activity,apply}}/>:editing==='groups'?<Assignments initial={c} rx={rx} apply={assign=>apply({assign})}/>:
@@ -126,7 +126,9 @@ function Assignments({initial,apply,rx}){
 }
 export function Taxes({Field,c,config}){
  function field(k,label){return <Field label={label} value={c[k]} decimal min={0} max={100} onChange={v=>config({[k]:v})}/>}
- return <div className="fields charges">{field('scc','SCC surcharge %')}{field('saleTax','Sales tax %')}{field('brokerFee','Broker fee %')}</div>
+ return <div className="fields">{field('scc','SCC surcharge %')}{field('saleTax','Sales tax %')}{field('brokerFee','Broker fee %')}
+ <label className="field">Capital fee<select value={c.capitalFee} onChange={e=>config({capitalFee:e.target.value})}>
+ <option value="normal">Normal</option><option value="zero">Zero</option></select></label></div>
 }
 export function MarketChoices({c,config,materialsOnly=false}){
  return <div className="fields marketchoices">{['Materials to buy','Products to sell'].slice(0,materialsOnly?1:2).map((label,i)=>{
