@@ -55,7 +55,7 @@ export function useComparison(db,quotes,visible){
 }
 export default function Comparison({comparison,...props}){
  const {market,failed,retry}=comparison
- if(!market)return failed?<button onClick={retry}>Retry loading market items</button>:<p>Loading market items…</p>
+ if(!market)return <><h1 className="heading">Price comparison</h1>{failed?<button onClick={retry}>Retry loading market items</button>:<p>Loading market items…</p>}</>
  return <Markets {...props} {...comparison}/>
 }
 function Markets({fees,market,cache,busy,error,request,shopping,inventionText,fmt,copy,Item,Modal,SearchList}){
@@ -166,15 +166,18 @@ function Markets({fees,market,cache,busy,error,request,shopping,inventionText,fm
  const oldest=st=>dates(all.map(i=>cache[st]?.[i]?.[(st===CJ?localSide:jitaSide)+'At']).filter(Boolean).sort()[0])
  const picker=(k,title,value)=><label>{title} <select value={value} onChange={e=>set({[k+sideKey]:e.target.value})}><option value="sell">Sell · lowest ask</option><option value="buy">Buy · highest bid</option></select></label>
  return <section className="comparison">
- <div className="marketnav">
- { [categories.length,...categories.keys()].map(i=><button key={i} className={mode===i?'chosen':''} onClick={()=>selectTab(i)}>{choices[i]} ({i===categories.length?quantities.size:lists[i].length})</button>)}
- {custom.map(v=><button key={v.id} className={mode===v.id?'chosen':''} onClick={()=>selectTab(v.id)}>{v.name} ({v.ids.length})</button>)}
- </div>
- <div className="actions category-tools">
+ <div className="heading comparison-heading">
+ <h1>Price comparison</h1>
+ <div className="actions">
  <button onClick={()=>edit({name:'',ids:[]})}>+ New category</button>
  <button onClick={()=>upload.current.click()}>Upload category</button>
  <input hidden ref={upload} type="file" accept=".json,application/json" aria-label="Category file" onChange={importCategory}/>
  {current&&<><button onClick={()=>edit(current)}>Edit category</button><button onClick={downloadCategory}>Download category</button><button className="bare" onClick={()=>confirmRemoval(true)}>Delete category</button></>}
+ </div>
+ </div>
+ <div className="marketnav">
+ { [categories.length,...categories.keys()].map(i=><button key={i} className={mode===i?'chosen':''} onClick={()=>selectTab(i)}>{choices[i]} ({i===categories.length?quantities.size:lists[i].length})</button>)}
+ {custom.map(v=><button key={v.id} className={mode===v.id?'chosen':''} onClick={()=>selectTab(v.id)}>{v.name} ({v.ids.length})</button>)}
  </div>
  {notice&&<p className="warn" role="alert">{notice}</p>}
  {editor&&<Modal title={editor.id?'Edit category':editor.uploaded?'Review category':'New category'} close={()=>edit(null)}>

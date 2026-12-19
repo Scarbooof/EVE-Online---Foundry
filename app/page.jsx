@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useMemo,useRef,useSyncExternalStore} from 'react'
-import {Plus,Layers,SlidersHorizontal,ChevronDown,ChevronRight,RotateCcw,Boxes,Package,Trash2,Copy,Check,X,Search,Download,ShoppingCart,Clock3,ListChecks,Coins,TriangleAlert,Warehouse,Box} from 'lucide-react'
+import {Plus,Layers,ChevronDown,ChevronRight,RotateCcw,Boxes,Package,Trash2,Copy,Check,X,Search,Download,ShoppingCart,Clock3,ListChecks,Coins,TriangleAlert,Warehouse,Box} from 'lucide-react'
 import {restoreStageDefaults,balancesHull,fixedCopy,productionTypes,sourcingTypes} from '../lib/stages.mjs'
 import {Invention,OrderRows} from './invention'
 import StageEditor from "./stage-editor"
@@ -337,14 +337,19 @@ function Planner(){
  const tree=view==='tree',compare=view==='market',invention=view==='invention'
 
  return <>
- <header id="top"><div className="wrap bar"><div className="logo">Foundry</div><nav><button className={!view?'active':''} onClick={()=>switchPage(false)}><Layers/>Production planner</button><button className={invention?'active':''} onClick={()=>switchPage('invention')}>Invention planner</button><button className={compare?'active':''} onClick={()=>switchPage('market')}>Price comparison</button><button className={tree?'active':''} onClick={()=>switchPage('tree')}>Tree view</button><button className={view===true?'active':''} onClick={()=>switchPage(true)}><SlidersHorizontal/>Industry config</button></nav>
+ <header id="top"><div className="wrap bar"><div className="logo">Foundry</div><nav>
+ {[[false,'Production planner'],['invention','Invention planner'],['market','Price comparison'],['tree','Tree view'],[true,'Industry config']].map(([key,label])=>
+  <button key={label} className={view===key?'active':''} aria-current={view===key?'page':undefined} onClick={()=>switchPage(key)}>
+   <span>{label}</span><span aria-hidden="true">{label}</span>
+  </button>)}
+ </nav>
  </div></header>
  <div className="sky"/><main className="wrap">
- <div className="row heading"><h1>{invention?'Invention planner':compare?'Price comparison':tree?'Tree view':view?'Industry config':'Production planner'}</h1>{view===true&&<div className="actions"><label className="theme-choice"><input type="checkbox" checked={!!editing.blackTheme} onChange={e=>config({blackTheme:e.target.checked})}/> Black theme</label><button onClick={()=>popup('Reset config')}><RotateCcw/>Reset config</button>
+ {!compare&&!tree&&<div className="row heading"><h1>{invention?'Invention planner':view?'Industry config':'Production planner'}</h1>{view===true&&<div className="actions"><label className="theme-choice"><input type="checkbox" checked={!!editing.blackTheme} onChange={e=>config({blackTheme:e.target.checked})}/> Black theme</label><button onClick={()=>popup('Reset config')}><RotateCcw/>Reset config</button>
  <button onClick={()=>dirty?popup('Download settings'):downloadSettings(c)}><Download/>Download settings</button>
  <button onClick={()=>fileInput.current.click()}>Upload settings</button>
  <input hidden type="file" ref={fileInput} aria-label="Settings JSON file" accept=".json,application/json" onChange={loadFile}/>
- {actions}</div>}</div>
+ {actions}</div>}</div>}
  <div hidden={!invention}><Invention {...{db,c,config,quotes,cache,esi,EntryBox,AddProduct,Modal,Item,setInventionText,volumeText,totalVolume,copy,fmt,duration}} adjust={force=>{invManual.current=force;adjustTick(n=>n+1)}}/></div>
  <div hidden={!tree}><TreeView active={tree} {...{db,Item,SearchList}}/></div>
  {invention||tree?null:compare?<Comparison fees={c} {...{comparison,cache,shopping,inventionText,fmt,copy,Item,Modal,SearchList}}/>:view?<>
@@ -393,7 +398,7 @@ function Planner(){
  <tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td className="accent">{fmt(j.spare)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.price)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}</>}
  </section></>:null}
  </>}
- <footer><a href="#top">Back to top</a><span><b>Foundry 1.3.1</b> · Last updated <time dateTime="2026-12-19">19 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
+ <footer><a href="#top">Back to top</a><span><b>Foundry 1.3.2</b> · Last updated <time dateTime="2026-12-19">19 Dec 2026</time> · Written by G, ideation by Scarbooof</span><a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a></footer>
  </main>
  {modal&&<Modal title={modal} close={close}>
  {issue&&<p className="warn" role="alert">{issue}</p>}

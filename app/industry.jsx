@@ -1,5 +1,5 @@
 'use client'
-import {ArrowUp,ArrowDown} from 'lucide-react'
+import {ArrowUp,ArrowDown,Trash2} from 'lucide-react'
 import {useState} from 'react'
 import {skills as science} from '../lib/invention.mjs'
 import {labs,labError,rxGroups,skillNames,rates,hulls,security,families,resolve,legalRigs,canUse,fitError} from '../lib/industry.mjs'
@@ -40,14 +40,13 @@ function StructureEditor({initial,apply,Field,rx,inv}){
  <div className="actions"><button onClick={()=>add(rx?'Tatara':'Sotiyo')}>{rx?'Add refinery':inv?'Add research structure':'Add manufacturing structure'}</button></div>
  {c.facilities.map((f,i)=>{
   const h=hulls[f.hull],options=inv?Object.entries(labs).filter(([,r])=>r.size===h.size).sort((a,b)=>a[1].name.localeCompare(b[1].name)):legalRigs(f),set=patch=>update(f.id,patch)
-  return <fieldset key={f.id}><legend>{i+1}. {where(f)} <button className="reorder" aria-label={'Move '+where(f)+' up'} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp/></button> <button className="reorder" aria-label={'Move '+where(f)+' down'} disabled={i===c.facilities.length-1} onClick={()=>move(i,1)}><ArrowDown/></button></legend>
+  return <fieldset key={f.id}><legend>{i+1}. {where(f)} <button className="reorder" aria-label={'Move '+where(f)+' up'} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp/></button> <button className="reorder" aria-label={'Move '+where(f)+' down'} disabled={i===c.facilities.length-1} onClick={()=>move(i,1)}><ArrowDown/></button> <button className="reorder delete-structure" aria-label={'Delete '+where(f)} title={'Delete '+where(f)} onClick={()=>remove(f.id)}><Trash2/></button></legend>
   <div className="structure-grid">
    <label className="field">Structure name<input value={f.name} placeholder={f.hull} maxLength={250} onChange={e=>set({name:e.target.value})}/></label>
    <label className="field">Hull<select value={f.hull} onChange={e=>{const hull=e.target.value;set({hull,rigs:hulls[hull].size===h.size?f.rigs:['','','']})}}>{Object.keys(hulls).filter(k=>hulls[k].refinery===h.refinery).map(k=><option key={k}>{k}</option>)}</select></label>
    <label className="field">Security<select value={f.security} onChange={e=>set({security:+e.target.value})}>{security.map((v,k)=>!k&&h.refinery?null:<option key={k} value={k}>{v}</option>)}</select></label>
    {inv?<button disabled={!i} onClick={()=>move(i,-i)}>{i?"Use this lab":"Active lab"}</button>:<><Field label="Industry tax %" value={f.tax} min={0} max={100} nullable decimal placeholder={'Inherit '+(rx?c.reactionTax:c.mTax)} onChange={tax=>set({tax})}/>
    <Field label={(rx?'Reaction':'Manufacturing')+' index %'} value={f.index} min={0} max={100} nullable decimal placeholder={'Inherit '+(h.refinery?c.rIndex:c.mIndex)} onChange={index=>set({index})}/></>}
-   <button onClick={()=>remove(f.id)}>Remove</button>
   </div>
   <div className="fitgrid">{f.rigs.map((rid,k)=><label key={k} className="field">{['','','M','L','XL'][h.size]}-Set rig {k+1}<select value={rid} onChange={e=>set({rigs:f.rigs.map((v,j)=>j===k?e.target.value:v)})}><option value="">Empty</option>{options.map(([id,r])=>{
    const trial={...f,rigs:f.rigs.map((v,j)=>j===k?id:v)}

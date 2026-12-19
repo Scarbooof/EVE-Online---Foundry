@@ -1,5 +1,6 @@
 :root{color-scheme:light;--line:#b7c1ca;--ink:#192433;--link:#124f96;--sub:#4c5d70;--gray:#edf1f5;--blue:#dce8f4}
 *{box-sizing:border-box;border-radius:0!important;box-shadow:none!important}
+html{scrollbar-gutter:stable}
 body{margin:0;background:white;color:var(--ink);font:1rem/1.45 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
 h1,h2,h3,p{margin:0}h1{font-size:1.65rem;font-family:Georgia,serif;font-weight:normal;color:#172b44}
 h2,h3{font-size:1rem;line-height:1.45}
@@ -246,7 +247,7 @@ dialog p{overflow-wrap:anywhere}
 .comparison tbody td:first-child button.bare{display:inline-flex;align-items:center;gap:8px}
 .overrides{min-width:0}
 .overrides .list-actions .actions{flex-wrap:wrap}
-.list-actions,.category-tools{margin:10px 0;flex-wrap:wrap}
+.list-actions{margin:10px 0;flex-wrap:wrap}
 .list-input textarea{display:block;min-height:96px;height:104px}
 .list-input .recognized{margin-bottom:12px}
 .list-input .entrylist li:first-child{border-top:0}
@@ -451,17 +452,20 @@ dialog[aria-label="Manufacturing structures and rigs"],dialog[aria-label="Manufa
 .invention-queue thead th:is(:nth-child(6),:nth-child(8)){white-space:nowrap}
 .comparison .purchases .cardtitle{flex-wrap:wrap;gap:6px}
 
-.tree-panel{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px;--paper:white;--leaf:#387238;--root:#96332d}
+.tree-panel{margin-top:16px;position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px;--paper:white;--leaf:#387238;--root:#96332d}
 .black .tree-panel{--paper:#000;--leaf:#9fd793;--root:#ff9387}
-.tree-bar,.tree-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.tree-bar>button{white-space:normal;max-width:100%}
+.comparison-heading,.tree-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.comparison-heading h1,.tree-panel h1{margin-right:10px}
+.tree-picker{position:relative;min-width:0;flex:0 1 460px}
+.tree-picker.picked{flex:0 1 auto;max-width:100%}
+.tree-picker>button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .tree-tools{margin-left:auto}
 .tree-tools button:nth-child(2){width:56px}
-.tree-search{order:-1;width:min(580px,100%);position:relative;align-self:flex-start}
-.tree-search.floating{position:absolute;z-index:4;top:39px;background:var(--paper);padding:10px;border:1px solid var(--line)}
+.tree-search{position:relative;z-index:4}
+.tree-search.floating{position:absolute;width:min(460px,70vw);top:calc(100% + 6px);background:var(--paper);padding:10px;border:1px solid var(--line)}
 .tree-search .find{margin:0}
 .tree-search .matches{position:absolute;width:100%;background:var(--paper);border:1px solid var(--line);left:0;padding:5px}
-.tree-map{width:100%;height:max(440px,calc(100dvh - 195px));overflow:clip;position:relative;border:1px solid var(--line);touch-action:none;cursor:grab;user-select:none}
+.tree-map{width:100%;height:max(440px,calc(100dvh - 155px));overflow:clip;position:relative;border:1px solid var(--line);touch-action:none;cursor:grab;user-select:none}
 .tree-map:active,.tree-node:active{cursor:grabbing}
 .tree-world{position:absolute;transform-origin:0 0}
 .tree-world svg{position:absolute;overflow:visible;pointer-events:none;fill:none;stroke:var(--sub);stroke-width:1.2}
@@ -480,3 +484,16 @@ dialog[aria-label="Manufacturing structures and rigs"],dialog[aria-label="Manufa
 .tree-node.lit{z-index:1;font-weight:bold}
 .tree-node.lit .item img,.tree-node.lit .fallback{outline:2px solid var(--link)}
 .tree-node:hover{z-index:2;color:var(--link)}
+
+/* Reserve the selected label width even when another tab is active. */
+nav button{display:grid;gap:0}
+nav button span{grid-area:1/1}
+nav button span[aria-hidden]{visibility:hidden;font-weight:bold}
+button.delete-structure:hover{color:#b02323;border-color:currentColor}
+.black button.delete-structure:hover{color:#ffa09b}
+@media(max-width:780px){
+ .tree-panel{margin-top:10px}
+ .tree-picker{flex:1 1 200px}
+ .tree-picker.picked:has(.floating){flex-basis:100%}
+ .tree-search.floating{left:0;width:100%}
+}

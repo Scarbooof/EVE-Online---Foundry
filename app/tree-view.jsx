@@ -93,12 +93,13 @@ export default function TreeView({db,Item,SearchList,active}){
  useEffect(()=>{if(active)visit(true)},[active])
  const [id,pick]=useState(null),[types,group]=useState(false),[search,open]=useState(false)
  return <section className="tree-panel">
- <div className="tree-bar">
+ <h1>Tree view</h1>
+ <div className={'tree-picker'+(id?' picked':'')}>
  {id&&<button onClick={()=>open(!search)}><Search/>{db[id].name}{search&&<X/>}</button>}
- <div className="seg">{['Steps','Types'].map((label,i)=><button key={label} aria-pressed={types===!!i} className={types===!!i?'selected':''} onClick={()=>group(!!i)}>{label}</button>)}</div>
- </div>
  {(visited||active)&&(!id||search)&&<div className={'tree-search'+(id?' floating':'')} onKeyDown={e=>{if(e.key==='Escape')open(false)}}>
  <SearchList db={db} emptyStart onPick={v=>{pick(v);open(false)}}/></div>}
+ </div>
+ <div className="seg">{['Steps','Types'].map((label,i)=><button key={label} aria-pressed={types===!!i} className={types===!!i?'selected':''} onClick={()=>group(!!i)}>{label}</button>)}</div>
  {id&&<Diagram key={id+':'+types} {...{id,db,Item,types,active}}/>}
  </section>
 }
