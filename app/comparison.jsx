@@ -1,5 +1,5 @@
 'use client'
-import {refreshComparison} from '../lib/market.mjs'
+import {refreshComparison,comparisonIds} from '../lib/market.mjs'
 import {Fragment,useRef,useEffect,useState,useMemo} from 'react'
 import {categories,catalog,parseBasket,comparisonRow,ratioBand} from '../lib/comparison.mjs'
 import {CategoryEditor} from './item-lists'
@@ -9,23 +9,32 @@ import {CJ,JITA,summaryISK} from '../lib/pricing.mjs'
 const dbKey='foundry-prices'
 const dates=stamp=>stamp?stamp.slice(0,16).replace('T',' ')+' UTC':'No quote'
 const choices=[...categories,'Shopping list']
-// Keep the catalog and quote cycle mounted above navigation. Only page load
-// and an explicit refresh start a comparison quote request.
-export function useComparison(db,update){
+// Start on first visit and retain the cycle across navigation. Recheck on
+// a later visit after one hour, without polling an idle browser.
+export function useComparison(db,quotes,visible){
+ const [visit,start]=useState(0),nextCheck=useRef(0)
+ const started=visit>0
+ useEffect(()=>{
+  if(visible&&Date.now()>=nextCheck.current){
+   nextCheck.current=Infinity
+   start(n=>n+1)
+  }
+ },[visible])
  const [market,setMarket]=useState(null),[attempt,retry]=useState(0),[failed,fail]=useState(false)
  const [requested,request]=useState(null),[busy,load]=useState(false),[error,report]=useState('')
  useEffect(()=>{
-  if(!db)return
+  if(!db||!started)return
   const ctl=new AbortController()
   fetch('/market-types.json?v=3851707',{signal:ctl.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
    if(!ctl.signal.aborted)setMarket(catalog(data,db))
   }).catch(()=>{if(!ctl.signal.aborted)fail(true)})
   return ()=>ctl.abort()
- },[attempt,db])
+ },[attempt,db,started])
  useEffect(()=>{
   if(!market)return
   const ctl=new AbortController()
-  let extra=requested
+  const force=requested?.visit===visit
+  let extra=force?requested.ids:null
   if(!extra){
    extra=[]
    try{
@@ -35,19 +44,21 @@ export function useComparison(db,update){
    }catch{}
   }
   queueMicrotask(()=>{if(!ctl.signal.aborted){load(true);report('')}})
-  refreshComparison(market,extra,ctl.signal,update).then(unavailable=>{
-   if(!ctl.signal.aborted){load(false);report(unavailable.map(st=>st===CJ?'C-J6MT':'Jita 4-4').join(' and '))}
+  refreshComparison(market,extra,ctl.signal,quotes,force).then(unavailable=>{
+   if(!ctl.signal.aborted){
+    nextCheck.current=quotes.nextCheck(comparisonIds(market,extra))
+    load(false);report(unavailable.map(st=>st===CJ?'C-J6MT':'Jita 4-4').join(' and '))}
   })
   return ()=>ctl.abort()
- },[market,requested,update])
- return {market,failed,retry:()=>{fail(false);retry(n=>n+1)},busy,error,request}
+ },[market,requested,quotes,visit])
+ return {market,failed,retry:()=>{fail(false);retry(n=>n+1)},busy,error,request:ids=>request({ids,visit})}
 }
 export default function Comparison({comparison,...props}){
  const {market,failed,retry}=comparison
  if(!market)return failed?<button onClick={retry}>Retry loading market items</button>:<p>Loading market items…</p>
  return <Markets {...props} {...comparison}/>
 }
-function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Modal,SearchList}){
+function Markets({fees,market,cache,busy,error,request,shopping,inventionText,fmt,copy,Item,Modal,SearchList}){
  const [mode,choose]=useState(categories.length),[search,query]=useState(''),[group,filter]=useState(''),[sort,order]=useState(['',1]),[opened,open]=useState(()=>new Set())
  const [prefs,save]=useState(()=>{try{return JSON.parse(localStorage.getItem(dbKey))||{}}catch{return {}}})
  function set(v){const next={...prefs,...v};save(next);try{localStorage.setItem(dbKey,JSON.stringify(next))}catch{}}
@@ -140,14 +151,17 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  const [expanded,setExpanded]=useState({})
  function basketList(station){
   const list=complete.filter(r=>r.destination===station),local=station==='C-J6MT'
-  const amount=list.reduce((sum,r)=>sum+r.qty*(local?r.local:r.delivered),0)
+  const amount=!local&&list.some(r=>r.delivered==null)?null:list.reduce((sum,r)=>sum+r.qty*(local?r.local:r.delivered),0)
   const lines=list.map(r=>r.name+'\t'+r.qty).join('\n')
-  return <section className="card"><div className="row cardtitle"><h2><button className="basket-toggle" aria-expanded={!!expanded[station]} onClick={()=>setExpanded(prev=>({...prev,[station]:!prev[station]}))}><span aria-hidden="true">{expanded[station]?'▾':'▸'}</span> Buy in {station} ({list.length})</button></h2>
-  <button className="bare" disabled={!list.length||busy} onClick={()=>copy(lines)}>Copy</button></div>
+  return <section className="card"><div className="row cardtitle"><h2>Buy in {station} ({list.length})</h2>
+  <div className="actions">
+  <button className="bare" disabled={!list.length} aria-expanded={!!expanded[station]} onClick={()=>setExpanded(prev=>({...prev,[station]:!prev[station]}))}>{expanded[station]?'Collapse':'Expand'}</button>
+  <button className="bare" disabled={!list.length||busy} onClick={()=>copy(lines)}>Copy</button>
+  </div></div>
   {expanded[station]&&<ul className="entrylist market-basket" aria-label={'Buy in '+station}>
   {list.map(r=><li key={r.id}><span className="market-item">{marketItem(r)}</span><b>{fmt(r.qty)}</b></li>)}
   {!list.length&&<li>No items assigned</li>}</ul>}
-  <div className="foot"><b>{summaryISK(amount)}</b>{!local&&' · includes '+summaryISK(list.reduce((sum,r)=>sum+r.qty*r.freight,0))+' freight'}</div></section>
+  <div className="foot"><b>{summaryISK(amount)}</b>{!local&&amount!=null&&' · includes '+summaryISK(list.reduce((sum,r)=>sum+r.qty*r.freight,0))+' freight'}</div></section>
  }
  const oldest=st=>dates(all.map(i=>cache[st]?.[i]?.[(st===CJ?localSide:jitaSide)+'At']).filter(Boolean).sort()[0])
  const picker=(k,title,value)=><label>{title} <select value={value} onChange={e=>set({[k+sideKey]:e.target.value})}><option value="sell">Sell · lowest ask</option><option value="buy">Buy · highest bid</option></select></label>
@@ -174,7 +188,7 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  <button onClick={refreshAll} disabled={busy}>{busy?'Updating…':'Refresh prices'}</button>
  </div>
  {buying&&<section className="card basket-input"><div className="row cardtitle"><h2>Shopping list</h2><div className="actions">
- {shopping.length>0&&<button className="bare" onClick={()=>set({basket:[text.trimEnd(),plannerText].filter(Boolean).join('\n')})}>Append planner list</button>}
+ {[[plannerText,'production'],[inventionText,'invention']].map(([lines,label])=><button key={label} className="bare" disabled={!lines} onClick={()=>set({basket:[text.trimEnd(),lines].filter(Boolean).join('\n')})}>Append {label} material</button>)}
  <button className="bare" disabled={!text} onClick={()=>set({basket:''})}>Clear</button></div></div>
  <textarea aria-label="Shopping list" value={text} onChange={e=>set({basket:e.target.value})} placeholder={'Paste names or type IDs with quantities, one per line. Repeated items are added together.\nTritanium\t100000\nIshtar\t2'}/>
  {bad.length>0&&<p className="warn" role="alert">Excluded lines · {bad.join(' · ')}</p>}</section>}
@@ -182,19 +196,19 @@ function Markets({fees,market,cache,busy,error,request,shopping,fmt,copy,Item,Mo
  {buying&&<>
  <div className="row basket-sales"><b>Total volume</b><span>{complete.some(r=>!(r.volume>0))?'—':complete.reduce((sum,r)=>sum+r.qty*r.volume,0).toLocaleString('en-US',{maximumFractionDigits:6})+' m³'}</span></div>
  <div className="two purchases">{basketList('C-J6MT')}{basketList('Jita')}</div>
- {unresolved.length>0&&<p className="warn">Unassigned · {unresolved.map(r=>r.name+' × '+fmt(r.qty)+' ('+[!r.local&&'C-J quote',!r.jita&&'Jita quote',!r.volume&&'volume',!valid&&'rate'].filter(Boolean).join(', ')+' missing)').join(' · ')}</p>}</>}
+ {unresolved.length>0&&<p className="warn">Missing prices in both markets · {unresolved.map(r=>r.name+' × '+fmt(r.qty)).join(' · ')}</p>}</>}
  <div className="quoteinfo">C-J6MT · Goonmetrics {oldest(CJ)} · Jita 4-4 · Fuzzwork {oldest(JITA)} {error&&<b className="warn"> · {error} refresh incomplete. Saved quotes shown where available.</b>}</div>
  <div className="marketform filter"><input aria-label="Search market items" placeholder="Item name or type ID" value={search} onChange={e=>query(e.target.value)}/><select aria-label="Filter category" value={group} onChange={e=>filter(e.target.value)}><option value="">All categories</option>{Array.from(new Set([...(mode===5?['Combat','Hauling','Mining']:mode===0?['Moon goo']:[]),...all.map(category)])).map(v=><option key={v}>{v}</option>)}</select><span>{rows.length} items · {rows.filter(r=>!r.ratio).length} missing comparisons</span><button className="bare" disabled={!rows.length} onClick={()=>open(allOpen?new Set():new Set(rows.map(r=>r.id)))}>{allOpen?'Collapse all':'Expand all'}</button></div>
  <div className="scroll expanded"><table className={buying?'basket-prices':'category-prices'}>
  <colgroup>{Object.keys(columns).map(k=><col key={k} className={'price-'+k}/>)}</colgroup>
  <thead><tr>{Object.entries(columns).map(([k,title])=><th key={k}><button className="bare" onClick={()=>order([k,k===key?-dir:1])}>{title}{key===k?(dir===1?' ▲':' ▼'):''}</button></th>)}</tr></thead>
- <tbody>{rows.map(r=><Fragment key={r.id}><tr><td><button className="bare quote-toggle" aria-expanded={opened.has(r.id)} onClick={()=>toggle(r.id)}><span aria-hidden="true">{opened.has(r.id)?'−':'+'}</span>{marketItem(r)}</button></td><td>{buying?fmt(r.qty):r.category}</td><td>{money(r.volume)}</td><td>{money(r.local)}{cache[CJ]?.[r.id]?.[localSide+'Saved']&&<small> Saved</small>}</td><td>{money(r.jita)}{cache[JITA]?.[r.id]?.[jitaSide+'Saved']&&<small> Saved</small>}</td>{ratioCell(r.ratio)}<td>{money(r.delivered)}</td>{ratioCell(r.importRatio)}{buying&&<td>{r.destination}</td>}</tr>
+ <tbody>{rows.map(r=><Fragment key={r.id}><tr><td><button className="bare quote-toggle" aria-expanded={opened.has(r.id)} onClick={()=>toggle(r.id)}><span aria-hidden="true">{opened.has(r.id)?'−':'+'}</span>{marketItem(r)}</button></td><td>{buying?fmt(r.qty):r.category}</td><td>{money(r.volume)}</td><td>{money(r.local)}</td><td>{money(r.jita)}</td>{ratioCell(r.ratio)}<td>{money(r.delivered)}</td>{ratioCell(r.importRatio)}{buying&&<td>{r.destination}</td>}</tr>
  {opened.has(r.id)&&<tr><td colSpan={Object.keys(columns).length} className="detail"><div className="quote-detail">
  <div className="station-quotes">
  <div className="quote-labels"><b>Type {r.id}</b><span>Bid</span><span>Ask</span><span>Weekly volume</span></div>
  {[CJ,JITA].map(st=>{const q=cache[st]?.[r.id];return <div key={st}>
  <span><b>{st===CJ?'C-J6MT':'Jita 4-4'}</b><small>{dates(q?.updated)}</small></span>
- <span>{fmt(q?.buy||null)}{q?.buySaved&&<small> Saved</small>}</span><span>{fmt(q?.sell||null)}{q?.sellSaved&&<small> Saved</small>}</span><span>{fmt(q?.weekly)}</span></div>})}
+ <span>{fmt(q?.buy||null)}</span><span>{fmt(q?.sell||null)}</span><span>{fmt(q?.weekly)}</span></div>})}
  </div>
  <Trend id={r.id} name={r.name}/>
  </div></td></tr>}</Fragment>)}</tbody></table></div>

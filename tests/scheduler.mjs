@@ -265,10 +265,10 @@ test('Legacy global manual bonuses have no effect, while skills and blueprints s
   assert.equal(e.time,0)
   assert.equal(e.facility,'No structure')
  }
- const a=efficiency(catalog[57478],{...c,mSkill:25})
- assert.equal(a.sec,catalog[57478].sec*.8*.75)
- const b=efficiency(catalog[17769],{...c,rSkill:25})
- assert.equal(b.sec,catalog[17769].sec*.75)
+ const a=efficiency(catalog[57478],{...c,manufacturingLevels:{3380:5}})
+ assert.equal(a.sec,catalog[57478].sec*.8*.8)
+ const b=efficiency(catalog[17769],{...c,reactionLevel:5})
+ assert.equal(b.sec,catalog[17769].sec*.8)
 })
 
 import {upgradeHullSettings,readSettings,writeSettings,validateSettings} from '../lib/settings.mjs'
@@ -279,9 +279,9 @@ const industryExample=()=>({
   {id:'moon',name:'Reaction',hull:'Tatara',security:1,rigs:['46497','',''],tax:.25}
  ],
  assign:{'Advanced Medium Ship':'yard',Composite:'moon',Hybrid:'auto'},
- mSkill:18,rSkill:12,mTax:1.25,mIndex:4,rIndex:3,scc:4,
+ manufacturingLevels:{3380:4},reactionLevel:3,mTax:1.25,mIndex:4,rIndex:3,scc:4,
  sourcing:{587:'build',16670:'buy'},market:JITA,side:'buy',saleMarket:CJ,saleSide:'sell',
- salePrices:{12005:144000000}
+ inventionMultiplier:1.25
 })
 test('Retired citadels drop out of saved structures and assignments only',()=>{
  assert.deepEqual(Object.keys(hulls).sort(),['Athanor','Azbel','Raitaru','Sotiyo','Tatara'])

@@ -33,7 +33,7 @@ import loadout from '../lib/loadout.json' with {type:'json'}
 const setups=[
  {...profile},loadout,
  {buyTypes:sourcingTypes,manufacturing:1,reaction:1,saleTax:0},
- {buyTypes:[],manufacturing:7,reaction:4,mSkill:20,rSkill:12,mTax:1,mIndex:2.1,rIndex:4.2,
+ {buyTypes:[],manufacturing:7,reaction:4,manufacturingLevels:{3380:5},reactionLevel:3,mTax:1,mIndex:2.1,rIndex:4.2,
   facilities:[{id:'m',hull:'Sotiyo',security:2,rigs:['43704','','']},{id:'r',hull:'Tatara',security:1,rigs:['46497','','']}]}]
 for(const [index,config] of setups.entries())test('Catalog balance and batch accounting for '+ids.length+' recipes, setup '+index,()=>{
  const c={...defaults,...config}
@@ -82,7 +82,8 @@ import {estimates,CJ,JITA} from '../lib/pricing.mjs'
 import {comparisonRow} from '../lib/comparison.mjs'
 
 test('Default structure order, draft persistence and mixed batch counts',()=>{
- assert.deepEqual(loadout.facilities.map(f=>f.name),['Everything Sotiyo','Small','Medium','Large','T1 Capital','Equipment/Drone','Ammo/Structure','Advanced Component','Capital Component','Composite','Hybrid'])
+ assert.equal(loadout.lab.hull,'Sotiyo')
+ assert.deepEqual(loadout.facilities.map(f=>f.name),['Small','Medium','Large','T1 Capital','Supercapital','Equipment/Drone','Ammo/Structure','Advanced Component','Capital Component','Composite','Biochemical','Hybrid'])
  assert.deepEqual(readSettings(writeSettings(loadout,db),db),loadout)
  const inputs=appendOrders(empty(),'Ishtar,2,Accelerant,23\nTengu,10,None,Malfunctioning,12\nRagnarok,25',db)
  const r=plan(db,{...empty(),...inputs},loadout)
@@ -100,7 +101,11 @@ test('Default structure order, draft persistence and mixed batch counts',()=>{
     if(count)expected.push('('+count+(kind==='reaction'?' R)':' M)'))
    }
   }
-  assert.equal(batchSlots(stage),expected.join(' + '))
+  const expanded=batchSlots(stage).split(' + ').flatMap(part=>{
+   const match=part.match(/^(\d+) × (.+)$/)
+   return match?Array(Number(match[1])).fill(match[2]):[part]
+  })
+  assert.deepEqual(expanded,expected)
  }
 })
 

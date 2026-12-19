@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {JITA,CJ} from '../lib/pricing.mjs'
-import {fuzzQuotes,cjQuotes,mergeStation,restoreQuotes,refreshBatch,refreshComparison} from '../lib/market.mjs'
+import {quoteLoader,quoteTTL,fresh,fuzzQuotes,cjQuotes,mergeStation,restoreQuotes,refreshBatch,refreshComparison} from '../lib/market.mjs'
 import {GET} from '../app/api/market/route.ts'
 const ids=['34'],prior={34:{buy:2,sell:4,updated:'2026-10-01',source:'Fuzzwork'}}
 const raw={34:{buy:{max:'3.76'},sell:{min:'3.87'}}}
@@ -57,16 +57,68 @@ test('A comparison cycle deduplicates presets and saved IDs across both markets'
   return Response.json(Object.fromEntries(list.map(id=>[id,{buy:3,sell:4}])))
  })
  let cache={}
- const cycle=()=>refreshComparison(market,['75','100','101','102','bad','100'],new AbortController().signal,fn=>cache=fn(cache))
+ const quotes=quoteLoader(fn=>cache=fn(cache))
+ const cycle=force=>refreshComparison(market,['75','100','101','102','bad','100'],new AbortController().signal,quotes,force)
  assert.deepEqual(await cycle(),[])
  for(const station of [JITA,CJ])assert.deepEqual(seen[station],ids)
  assert.equal(mock.mock.callCount(),6)
  assert.deepEqual(await cycle(),[])
+ assert.equal(mock.mock.callCount(),6)
+ assert.deepEqual(await cycle(true),[])
  assert.equal(mock.mock.callCount(),12)
 })
 test('A C-J outage is reported separately and leaves Jita usable',async t=>{
  t.mock.method(globalThis,'fetch',async path=>path.includes('station='+CJ)?new Response(null,{status:503}):Response.json(prior))
  let cache={}
- assert.deepEqual(await refreshComparison({lists:[ids],items:{}},[],new AbortController().signal,fn=>cache=fn(cache)),[CJ])
+ assert.deepEqual(await refreshComparison({lists:[ids],items:{}},[],new AbortController().signal,quoteLoader(fn=>cache=fn(cache))),[CJ])
  assert.equal(cache[JITA][34].sell,4)
+})
+test('Planner and comparison share station prices across reloads until exactly one hour',async t=>{
+ let now=1800000000000,cache={}
+ t.mock.method(Date,'now',()=>now)
+ const traffic=[]
+ t.mock.method(globalThis,'fetch',async path=>{
+  const q=new URL(path,'https://test').searchParams
+  traffic.push([q.get('station'),q.get('ids')])
+  return Response.json(Object.fromEntries(q.get('ids').split(',').map(id=>[id,prior[34]])))
+ })
+ const update=fn=>cache=fn(cache),signal=new AbortController().signal
+ const quotes=quoteLoader(update),market={lists:[['34','35']],items:{}}
+ assert.equal(traffic.length,0)
+ await quotes.load(JITA,['34'],signal)
+ const expiry=now+3600000
+ now+=3500000
+ await refreshComparison(market,[],signal,quotes)
+ assert.deepEqual(traffic,[[JITA,'34'],[CJ,'34,35'],[JITA,'35']])
+ assert.equal(quotes.nextCheck(['34','35']),expiry)
+ cache=restoreQuotes({},JSON.parse(JSON.stringify(cache)))
+ const again=quoteLoader(update)
+ again.remember(cache)
+ now=expiry-1
+ await again.load(JITA,['34','35'],signal)
+ assert.equal(traffic.length,3)
+ now++
+ await refreshComparison(market,[],signal,again)
+ assert.deepEqual(traffic.slice(3),[[JITA,'34']])
+ await again.load(CJ,['34'],signal,true)
+ assert.deepEqual(traffic.at(-1),[CJ,'34'])
+ assert.equal(quoteTTL,3600000)
+ assert.equal(fresh(now+1000),false)
+})
+test('Overlapping requests share a fetch, failed refreshes stay eligible to retry',async t=>{
+ let cache={},offline=false
+ const mock=t.mock.method(globalThis,'fetch',async()=>offline?new Response(null,{status:429}):Response.json(prior))
+ const q=quoteLoader(fn=>cache=fn(cache)),ctl=new AbortController(),signal=new AbortController().signal
+ const a=q.load(JITA,ids,ctl.signal),b=q.load(JITA,ids,signal)
+ ctl.abort()
+ await Promise.all([a,b])
+ assert.equal(mock.mock.callCount(),1)
+ assert.equal(cache[JITA][34].sell,4)
+ offline=true
+ assert.equal(await q.load(JITA,ids,signal,true),false)
+ assert.equal(cache[JITA][34].sellSaved,true)
+ offline=false
+ await q.load(JITA,ids,signal)
+ assert.equal(mock.mock.callCount(),3)
+ assert.equal(cache[JITA][34].sellSaved,false)
 })

@@ -36,10 +36,16 @@ test('Per-unit freight can reverse the choice, while the raw ratio stays fixed',
  assert.equal(row(600).destination,'C-J6MT')
  assert.equal(row(599).destination,'Jita')
  assert.equal(row(0).destination,'Jita')
- assert.equal(row(null).destination,'Unresolved')
- assert.equal(comparisonRow({...items[34],volume:null},cache,700).destination,'Unresolved')
+ assert.equal(row(null).destination,'C-J6MT')
+ assert.equal(comparisonRow({...items[34],volume:null},cache,700).destination,'C-J6MT')
  delete cache[CJ][34].sell
+ assert.equal(row(700).destination,'Jita')
+ assert.equal(row(700).delivered,11)
+ delete cache[JITA][34].sell
  assert.equal(row(700).destination,'Unresolved')
+ cache[CJ][34].sell=2
+ assert.equal(row(700).destination,'C-J6MT')
+ assert.equal(comparisonRow(items[34],cache,700,1,'buy','buy').destination,'C-J6MT')
 })
 
 test('Raw materials follow the original moon tiers and eight minerals',()=>{

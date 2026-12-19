@@ -8,7 +8,7 @@ export async function GET(request:Request) {
  if(!station||![CJ,JITA].includes(station)||!raw||!/^\d{1,9}(,\d{1,9}){0,49}$/.test(raw))
   return new Response('Invalid market request',{status:400})
  const ids=raw.split(',')
- const get=(url:string)=>fetch(url,{signal:AbortSignal.any([request.signal,AbortSignal.timeout(8000)]),headers:{'User-Agent':'Foundry/1.1.1 EVE planner'}})
+ const get=(url:string)=>fetch(url,{signal:AbortSignal.any([request.signal,AbortSignal.timeout(8000)]),headers:{'User-Agent':'Foundry/1.3.1 EVE planner'}})
  const unavailable=()=>Response.json({error:'Market unavailable'},{status:503,headers:{'Cache-Control':'no-store'}})
  const respond=(data:object)=>Object.keys(data).length?Response.json(data,{headers:{'Cache-Control':'no-store'}}):unavailable()
  if(params.get('history')==='1'){

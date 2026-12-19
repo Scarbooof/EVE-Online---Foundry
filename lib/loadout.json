@@ -1,5 +1,90 @@
 {
-  "priority": "batches",
+  "reactionTax": 1,
+  "inventionTax": 1,
+  "copyIndex": 2,
+  "scienceLevel": 5,
+  "scienceSlots": 10,
+  "copyImplant": 0,
+  "reactionLevel": 5,
+  "manufacturingImplant": 0,
+  "manufacturingLevels": {
+    "3380": 5,
+    "3388": 5,
+    "3395": 4,
+    "3396": 4,
+    "3397": 4,
+    "3398": 4,
+    "3400": 4,
+    "11433": 4,
+    "11441": 4,
+    "11442": 4,
+    "11443": 4,
+    "11444": 4,
+    "11445": 4,
+    "11446": 4,
+    "11447": 4,
+    "11448": 4,
+    "11449": 4,
+    "11450": 4,
+    "11451": 4,
+    "11452": 4,
+    "11453": 4,
+    "11454": 4,
+    "11455": 4,
+    "11529": 4,
+    "52307": 4,
+    "77725": 4,
+    "81050": 4,
+    "81896": 4
+  },
+  "lab": {
+    "id": "bf84944e-a95b-46f3-ac60-73dd60086d08",
+    "name": "Everything",
+    "hull": "Sotiyo",
+    "security": 2,
+    "rigs": [
+      "37183",
+      "",
+      ""
+    ]
+  },
+  "otherLabs": [],
+  "invention": {
+    "skills": {
+      "3408": 4,
+      "11433": 4,
+      "11441": 4,
+      "11442": 4,
+      "11443": 4,
+      "11444": 4,
+      "11445": 4,
+      "11446": 4,
+      "11447": 4,
+      "11448": 4,
+      "11449": 4,
+      "11450": 4,
+      "11451": 4,
+      "11452": 4,
+      "11453": 4,
+      "11454": 4,
+      "11455": 4,
+      "11529": 4,
+      "21790": 4,
+      "21791": 4,
+      "23087": 4,
+      "23121": 4,
+      "30324": 4,
+      "30325": 4,
+      "30327": 4,
+      "30788": 4,
+      "52307": 4,
+      "52308": 4,
+      "55025": 4,
+      "81050": 4
+    },
+    "index": 2,
+    "industry": 5
+  },
   "stages": [
     {
       "name": "Intermediate reactions",
@@ -67,21 +152,12 @@
     }
   ],
   "saleTax": 3.375,
+  "brokerFee": 2,
   "blackTheme": false,
+  "priority": "time",
   "manufacturing": 10,
   "reaction": 10,
   "facilities": [
-    {
-      "id": "c1ef49d2-39e9-4bc9-a6c5-92adbb6cc247",
-      "name": "Everything Sotiyo",
-      "hull": "Sotiyo",
-      "security": 2,
-      "rigs": [
-        "37181",
-        "43705",
-        "37178"
-      ]
-    },
     {
       "id": "70aaab3d-c9bd-4ae6-86d3-1fdc7de34045",
       "name": "Small",
@@ -122,6 +198,17 @@
       "security": 2,
       "rigs": [
         "43718",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "a035259d-761e-4be5-b8d0-9ab9836d00da",
+      "name": "Supercapital",
+      "hull": "Sotiyo",
+      "security": 2,
+      "rigs": [
+        "37180",
         "",
         ""
       ]
@@ -183,29 +270,40 @@
     },
     {
       "id": "246fa78a-bb2e-4e30-80cf-bc10fb343932",
-      "name": "Hybrid",
+      "name": "Biochemical",
       "hull": "Athanor",
       "security": 2,
       "rigs": [
         "46495",
+        "46493",
+        ""
+      ]
+    },
+    {
+      "id": "1541a159-8157-47c1-b65b-a1f886945187",
+      "name": "Hybrid",
+      "hull": "Athanor",
+      "security": 2,
+      "rigs": [
         "46491",
-        "46488"
+        "46489",
+        ""
       ]
     }
   ],
-  "assign": {},
+  "assign": {
+    "Hybrid": "auto",
+    "Biochemical": "auto"
+  },
   "mTax": 1,
-  "mIndex": 3,
-  "rIndex": 3,
+  "mIndex": 2,
+  "rIndex": 2,
   "scc": 4,
-  "mSkill": 35,
-  "rSkill": 20,
   "buyTypes": [],
   "sourcing": {},
   "market": "60003760",
   "saleMarket": "1049588174021",
   "side": "buy",
   "saleSide": "sell",
-  "salePrices": {},
-  "brokerFee": 2
+  "inventionMultiplier": 1
 }
