@@ -1,28 +1,12 @@
-# Foundry 1.3.3
+# Foundry 1.3.3 (THE GREAT RELEASE)
+https://www.youtube.com/watch?v=HTuE0Lcb74E
 
-An EVE Online industry planner for manufacturing, reactions, invention, copying, material trees, inventory, job scheduling and market comparisons between C-J6MT and Jita.
+An EVE Online industry planner for manufacturing, reactions, invention, copying, material trees market comparisons between C-J6MT and Jita.
 
-Written by G, ideation by Scarbooof.
+Ideation by Scarbooof. Made by G (chatGPT).
 
-## Start locally
-
-Install Node.js 24 with npm. In a terminal in the folder containing this README, run
-
-```sh
-npm ci
-npm test
-npm run dev
-```
-
-Open http://127.0.0.1:8788 in your browser. Stop with Ctrl+C and restart after editing the code. The preview builds once per start. No Cloudflare account or API key is required for local development.
-
-## Put the project on GitHub
-
-1. Create an empty local repository with GitHub Desktop.
-2. Extract the source archive and copy its contents into the repository folder. Keep README.md, package.json and .gitignore at the top level.
-3. Review the changes and commit them. Use Publish repository and choose the visibility you want.
-
-The private flag in package.json prevents npm package publication. GitHub visibility is controlled separately. The ignore file keeps installed dependencies, generated builds and local environment files out of Git.
+# Features #
+My bitchass is too lazy to write, probably will be a guide soon.
 
 ## Where to edit
 
@@ -43,19 +27,6 @@ The private flag in package.json prevents npm package publication. GitHub visibi
 
 The included catalogs are ready to use. The optional Python catalog tools require external data in the formats specified in their source. Browser settings are local to each site origin. Live updates require internet access and the upstream market service. Bundled prices are snapshots.
 
-## Build for Cloudflare Pages
-
-After installing dependencies, run
-
-```sh
-npm run build
-python scripts/package.py
-```
-
-The second command requires Python 3. On Windows you can also use `py scripts/package.py`. This creates Foundry-1.3.3-Cloudflare.zip with index.html at the archive root. Use that generated archive for Pages Direct Upload. If you removed or renamed public assets, clear the generated dist folder before rebuilding.
-
-For a Git-connected Pages build, use Node 24, build command `npm run build` and output directory `dist`. The build includes a Worker for /api/market. Static hosting alone, including GitHub Pages, cannot run that endpoint.
-
 ## Credits
 
 EVE Online and associated game data and artwork belong to CCP Games. Foundry is an independent fan project. Jita 4-4 station quotes come from Fuzzwork. C-J6MT quotes and weekly movement come from Goonmetrics. Charts show the last three calendar months of completed daily highs in The Forge from CCP ESI. Missing trading days are left blank. Third-party dependencies retain their respective licenses.
@@ -67,7 +38,6 @@ Production inventory now uses all available stock. Existing On hand entries carr
 Industry config now includes credits, separate Scheduling and Market cards and a Capital fee selector. Normal uses the configured market fees. Zero waives sales tax and broker fees for capital hulls, including freighters and supercapitals. Components and job costs retain their usual fees.
 
 Tree view shows Steps and Types beside zoom after selection. Types balances groups across columns to make the fitted diagram larger.
-
 
 Category actions and Tree view controls now sit beside their page titles. Structure editors group the delete icon with the move arrows. Planner widths and main tabs stay stable when results appear.
 
