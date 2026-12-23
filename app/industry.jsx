@@ -1,7 +1,7 @@
 'use client'
 import {ArrowUp,ArrowDown,Trash2} from 'lucide-react'
 import {useState} from 'react'
-import {skills as science} from '../lib/invention.mjs'
+import {skills as science,items,parseBpos} from '../lib/invention.mjs'
 import {labs,labError,rxGroups,skillNames,rates,hulls,security,families,resolve,legalRigs,canUse,fitError} from '../lib/industry.mjs'
 const labels={Composite:'Composite reactions',Hybrid:'Hybrid reactions',Biochemical:'Biochemical reactions',Supercapital:'Supercapital ships','Other manufacturing':'Other manufacturing (hull only)',Structure:'Structures and fuel blocks',Equipment:'Modules and equipment','Advanced Component':'T2 and T3 components','Basic Capital Component':'T1 cap components'}
 const where=f=>f.name||f.hull
@@ -74,9 +74,9 @@ function CharacterSkills({c,activity,apply}){
  }
  return <>
  {inv&&<label className="field">Copying implant · slot 8<select value={implant} onChange={e=>choose(+e.target.value)}>
- <option value={0}>None</option>{[1,3,5].map(n=><option key={n} value={n}>Zainou 'Beancounter' Science SC-80{n} · −{n}% copy time</option>)}</select></label>}
+ <option value={0}>None</option>{[1,3,5].map(n=><option key={n} value={n}>Zainou &apos;Beancounter&apos; Science SC-80{n} · −{n}% copy time</option>)}</select></label>}
  {!rx&&!inv&&<label className="field">Manufacturing implant · slot 8<select value={implant} onChange={e=>choose(+e.target.value)}>
- <option value={0}>None</option>{[1,2,4].map(n=><option key={n} value={n}>Zainou 'Beancounter' Industry BX-80{n} · −{n}% time</option>)}</select></label>}
+ <option value={0}>None</option>{[1,2,4].map(n=><option key={n} value={n}>Zainou &apos;Beancounter&apos; Industry BX-80{n} · −{n}% time</option>)}</select></label>}
  {!rx&&<div className="row skill-tools">Set all levels<div className="actions">{[0,1,2,3,4,5].map(n=><button key={n} onClick={()=>set(Object.fromEntries(ids.map(id=>[id,n])))}>{n}</button>)}</div></div>}
  {groups.map(g=><fieldset key={g}><legend>{g}</legend><div className="fields">
  {ids.filter(id=>group(id)===g).map(id=><label key={id} className="row"><span>{names[id]}{(!inv||id==='3388'||id==='3402')&&<small> · {id==='3402'?5:rates[id]}% / level{inv?(id==='3402'?' · copying':' · both'):''}</small>}</span>
@@ -85,6 +85,18 @@ function CharacterSkills({c,activity,apply}){
  <div className="actions end"><button className="primary" onClick={save}>Apply changes</button></div>
  </>
 }
+function BpoAvailability({c,apply,Field}){
+ const [bpoDefault,setDefault]=useState(c.bpoDefault??1)
+ const [text,setText]=useState(()=>Object.entries(c.bpoOverrides??{}).map(([id,n])=>items[id].name+'\t'+n).join('\n'))
+ const {data,bad}=parseBpos(text)
+ return <div className="bpo-editor">
+ <Field label="Default BPOs per blueprint" max={10000} value={bpoDefault} onChange={setDefault}/>
+ <label className="field">BPO overrides<textarea rows={9} value={text} onChange={e=>setText(e.target.value)} placeholder={'Caracal Blueprint    3\nVexor Blueprint    5'}/></label>
+ {bad.length>0&&<div role="alert" className="warn">Check blueprint names and quantities · {bad.join(' · ')}</div>}
+ <div className="actions end"><button className="primary" disabled={!!bad.length} onClick={()=>apply({bpoDefault,bpoOverrides:data})}>Apply changes</button></div>
+ </div>
+}
+
 export function Activity({activity,c,config,Field,Modal}){
  const [editing,edit]=useState('')
  const close=()=>edit('')
@@ -97,7 +109,7 @@ export function Activity({activity,c,config,Field,Modal}){
  return <section className="card activity">
  <h2>{activity}</h2>
  <div className="actions"><button onClick={()=>edit('skills')}>Character skills</button><button onClick={()=>edit('rigs')}>Structures and rigs</button>
- {!inv&&<button onClick={()=>edit('groups')}>Product group assignments</button>}</div>
+ {inv?<button onClick={()=>edit('bpos')}>BPO availability</button>:<button onClick={()=>edit('groups')}>Product group assignments</button>}</div>
  <div className="fields">
  <Field label="Structure tax %" value={c[tax]} min={0} max={100} decimal onChange={v=>config({[tax]:v})}/>
  {inv&&<label className="field">Invention multiplier<select value={c.inventionMultiplier} onChange={e=>config({inventionMultiplier:Number(e.target.value)})}>
@@ -105,8 +117,8 @@ export function Activity({activity,c,config,Field,Modal}){
  <Field label={activity+' index %'} value={inv?c.invention.index:c[index]} min={0} max={100} decimal onChange={v=>config(inv?{invention:{...c.invention,index:v}}:{[index]:v})}/>
  {inv&&<Field label="Copying index %" decimal min={0} max={100} value={c.copyIndex} onChange={copyIndex=>config({copyIndex})}/>}
  </div>
- {editing&&<Modal title={activity+' '+title} close={close}>
- {editing==='skills'?<CharacterSkills {...{c,activity,apply}}/>:editing==='groups'?<Assignments initial={c} rx={rx} apply={assign=>apply({assign})}/>:
+ {editing&&<Modal title={editing==='bpos'?'BPO availability':activity+' '+title} close={close}>
+ {editing==='bpos'?<BpoAvailability {...{c,apply,Field}}/>:editing==='skills'?<CharacterSkills {...{c,activity,apply}}/>:editing==='groups'?<Assignments initial={c} rx={rx} apply={assign=>apply({assign})}/>:
  <StructureEditor initial={{...c,facilities}} rx={rx} inv={inv} Field={Field} apply={patch=>{
   if(inv)return apply({lab:patch.facilities[0]||null,otherLabs:patch.facilities.slice(1)})
   const other=c.facilities.filter(f=>!match(f))
@@ -130,8 +142,8 @@ export function Taxes({Field,c,config}){
  <label className="field">Capital fee<select value={c.capitalFee} onChange={e=>config({capitalFee:e.target.value})}>
  <option value="normal">Normal</option><option value="zero">Zero</option></select></label></div>
 }
-export function MarketChoices({c,config,materialsOnly=false}){
- return <div className="fields marketchoices">{['Materials to buy','Products to sell'].slice(0,materialsOnly?1:2).map((label,i)=>{
+export function MarketChoices({c,config}){
+ return <div className="fields marketchoices">{['Materials to buy','Products to sell'].map((label,i)=>{
  const key=i?'saleMarket':'market',side=i?'saleSide':'side'
  return <label key={key} className="field">{label}<select value={c[key]+'-'+c[side]} onChange={e=>{const [station,s]=e.target.value.split('-');config({[key]:station,[side]:s||'sell'})}}>
  {['60003760','1049588174021'].flatMap(st=>['sell','buy'].map(k=><option key={st+k} value={st+'-'+k}>{st==='60003760'?'Jita 4-4':'C-J6MT'} · {k==='sell'?'sell (ask)':'buy (bid)'}</option>))}

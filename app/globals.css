@@ -432,9 +432,10 @@ dialog[aria-label$="structures and rigs"] .field select{width:100%;min-width:0}
 dialog[aria-label="Manufacturing character skills"]{width:min(1050px,96vw)}
 dialog[aria-label="Manufacturing structures and rigs"],dialog[aria-label="Manufacturing product group assignments"]{width:min(1160px,96vw)}
 @media(max-width:920px){dialog[aria-label="Manufacturing character skills"] .fields{grid-template-columns:1fr}}
-.invention-queue{min-width:1340px;table-layout:fixed}
-.invention-queue :is(th,td){padding:6px;white-space:normal;overflow-wrap:anywhere}
-.invention-queue .item{white-space:normal}
+.copy-queue{min-width:1080px;table-layout:fixed}
+.invention-queue{min-width:1260px;table-layout:fixed}
+:is(.invention-queue,.copy-queue) :is(th,td){padding:6px;white-space:normal;overflow-wrap:anywhere}
+:is(.invention-queue,.copy-queue) .item{white-space:normal}
 
 .planner-warning{flex:1 1 250px;align-self:center}
 .stats.production-stats,.stats.science-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -446,7 +447,6 @@ dialog[aria-label="Manufacturing structures and rigs"],dialog[aria-label="Manufa
  .science-stats .metric:last-child{grid-column:1/-1}
 }
 
-.invention-queue thead th:is(:nth-child(6),:nth-child(8)){white-space:nowrap}
 .comparison .purchases .cardtitle{flex-wrap:wrap;gap:6px}
 
 .tree-panel{margin-top:16px;position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px;--paper:white;--leaf:#387238;--root:#96332d}
@@ -499,3 +499,5 @@ button.delete-structure:hover{color:#b02323;border-color:currentColor}
 main.wrap{padding-bottom:18px}
 .configs .credits{display:flex;flex-direction:column;align-items:flex-start;gap:10px;font-size:.925rem}
 .configs .credits h2{align-self:stretch;margin-bottom:4px}
+.bpo-editor{display:grid;gap:14px;margin-top:14px;min-width:min(440px,75vw)}
+.bpo-editor textarea{width:100%;font-family:monospace;resize:vertical;min-height:150px}

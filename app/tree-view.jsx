@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Search,X,Minus,Plus,Maximize,RotateCcw} from 'lucide-react'
 import {tree,layout,chain} from '../lib/tree.mjs'
 
@@ -16,20 +16,21 @@ function Diagram({db,id,types,group,Item,active}){
  const [pos,move]=useState(plan.positions),[hot,highlight]=useState(null)
  const [camera,set]=useState({x:0,y:0,k:1})
  const branch=useMemo(()=>hot&&chain(graph,hot),[graph,hot])
- function fit(points){
+ const fit=useCallback(points=>{
   const {clientWidth:w,clientHeight:h}=viewport.current
   const xs=Object.values(points).map(p=>p.x),ys=Object.values(points).map(p=>p.y)
   const left=Math.min(0,Math.min(...xs)-120),right=Math.max(plan.width,Math.max(...xs)+120)
   const top=Math.min(0,Math.min(...ys)-60),bottom=Math.max(plan.height,Math.max(...ys)+30)
   const k=Math.min(1,(w-10)/(right-left),(h-10)/(bottom-top))
   set({k,x:Math.max(4-left*k,(w-(right+left)*k)/2),y:(h-(bottom+top)*k)/2})
- }
+ },[plan.width,plan.height])
  useLayoutEffect(()=>{
   const el=viewport.current
   if(types&&el.clientHeight)setAspect(el.clientWidth/el.clientHeight)
  },[types])
- useLayoutEffect(()=>{fit(plan.positions)},[plan])
- useEffect(()=>{if(!active){drag.current=null;highlight(null)}},[active])
+ useLayoutEffect(()=>{fit(plan.positions)},[plan,fit])
+ if(!active&&hot!=null)highlight(null)
+ useEffect(()=>{if(!active)drag.current=null},[active])
  function zoom(factor,x,y){
   const el=viewport.current
   x??=el.clientWidth/2
@@ -96,7 +97,7 @@ function Diagram({db,id,types,group,Item,active}){
 // Local React state only. The parent hides this tab without unmounting it.
 export default function TreeView({db,Item,SearchList,active}){
  const [visited,visit]=useState(false)
- useEffect(()=>{if(active)visit(true)},[active])
+ if(active&&!visited)visit(true)
  const [id,pick]=useState(null),[types,group]=useState(false),[search,open]=useState(false)
  return <section className="tree-panel">
  <h1>Tree view</h1>

@@ -5,6 +5,7 @@ import {restoreStageDefaults,balancesHull,fixedCopy,productionTypes,sourcingType
 import {Invention,OrderRows} from './invention'
 import StageEditor from "./stage-editor"
 import {batchSlots,scheduleBatches,plan,defaults,empty,example,parseList,parseOrders,orderText} from '../lib/plan.mjs'
+import {SortHeaders} from './sort-headers'
 import {MarketChoices,Activity,Taxes} from './industry'
 import {adjusted,blueprint,decryptors} from '../lib/industry.mjs'
 import {estimates,sortedShopping,purchasePrice,marketFees,sortedResults,summaryISK as money} from '../lib/pricing.mjs'
@@ -177,7 +178,7 @@ function Planner(){
  setDB(data)
  }).catch(()=>{if(!ctrl.signal.aborted)stop(true)})
  return ()=>ctrl.abort()
- },[])
+ },[quotes])
  useEffect(()=>{if(db)try{localStorage.setItem(key,JSON.stringify({p,c,saved,cache,stageLayoutVersion:1}))}catch{queueMicrotask(()=>toast('Browser storage is full. Changes could not be saved.'))}},[db,p,c,saved,cache])
  const [inventionText,setInventionText]=useState('')
  const [invTick,adjustTick]=useState(0),invManual=useRef(false)
@@ -196,7 +197,7 @@ function Planner(){
    if(fresh(esi.fetchedAt))return
    try{
     const saved=JSON.parse(localStorage.getItem('foundry-adjusted'))
-    if(fresh(saved?.fetchedAt)&&saved.prices){setEsi(saved);return}
+    if(fresh(saved?.fetchedAt)&&saved.prices){queueMicrotask(()=>setEsi(saved));return}
    }catch{}
   }
   if(adjustedRequest.current)return
@@ -214,7 +215,7 @@ function Planner(){
    }catch{}
   }
   adjustedRequest.current=prices().finally(()=>{adjustedRequest.current=null})
- },[ready,tick,db,saleIds,invTick])
+ },[ready,tick,db,saleIds,invTick,esi.fetchedAt])
  useEffect(()=>{
   const force=manual.current
   manual.current=false
@@ -232,7 +233,7 @@ function Planner(){
   queueMicrotask(()=>{if(!controller.signal.aborted){loading(true);failed(false)}})
   Promise.all(Object.entries(byStation).map(fetchPrices)).then(()=>{if(!controller.signal.aborted){failed(partial);loading(false)}})
   return ()=>controller.abort()
- },[ids,saleIds,c.market,c.saleMarket,tick])
+ },[ids,saleIds,c.market,c.saleMarket,tick,quotes])
  const comparison=useComparison(db,quotes,view==='market')
  if(!db)return <center>{fatal?<button onClick={()=>location.reload()}>Retry loading blueprints</button>:'Loading industry data…'}</center>
  const r=result
@@ -388,7 +389,7 @@ function Planner(){
  <div className="scroll"><table className="shopping"><thead><tr>
  <SortHeaders columns={{name:'Material',gross:'Required',qty:'To buy',volume:'Volume (m³)',unit:'Unit price (ISK)',estimated:'Total price (ISK)'}} sort={sortShopping} change={setShoppingSort}/>
  </tr></thead><tbody>{shopping.map(j=><tr key={j.id}><td><Item db={db} id={j.id}/></td><td>{fmt(j.gross)}</td><td className="accent">{fmt(j.qty)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.estimated)}</td></tr>)}</tbody></table></div>
- {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}{r.used.length>0&&<details><summary>Stock used ({r.used.length})</summary>{r.used.map(j=><p key={j.id}>{db[j.id].name} · {fmt(j.taken)} of {fmt(j.available)}</p>)}</details>}</>:tab===2?<Sales {...{db,sales,saleSort,setSaleSort,salePrices,setSalePrices}}/>:<>
+ {!shopping.length&&<p className="blank">Inventory covers all inputs.</p>}</>:tab===2?<Sales {...{db,sales,saleSort,setSaleSort,salePrices,setSalePrices}}/>:<>
  <div className="row strip">Total volume · {totalVolume(extra)} m³</div>
  {extra.length?<div className="scroll"><table><thead><tr><SortHeaders columns={surplusHeaders} sort={surplusSort} change={setSurplusSort}/></tr></thead>
  <tbody>{extra.map(j=><tr key={j.key}><td><Item id={j.id} db={db}/></td><td className="accent">{fmt(j.spare)}</td><td>{volumeText(j.volume)}</td><td>{isk(j.unit)}</td><td>{fmt(j.price)}</td></tr>)}</tbody></table></div>:<div className="blank">No surplus. Scheduled output matches demand.</div>}</>}
@@ -433,14 +434,6 @@ function Sales({db,sales,saleSort,setSaleSort,salePrices,setSalePrices}){
 </table></div></>
 }
 function stageName(s){return s.name}
-function SortHeaders({columns,sort,change}){
- return Object.entries(columns).map(([key,label])=>{
-  const active=sort[0]===key,asc=sort[1]===1
-  return <th key={key} aria-sort={active?(asc?'ascending':'descending'):'none'}>
-   <button className="bare" onClick={()=>change([key,active&&asc?-1:1])}>{label}{active&&(asc?' ▲':' ▼')}</button>
-  </th>
- })
-}
 function JobTable({s,db,jobSort,sortJobs}){
  const [limit,showMore]=useState(50)
  const batches=[]
@@ -475,7 +468,7 @@ function Capacity({c,config}){
 }
 function Config({c,config,db}){
  return <div className="configs">
- <section className="card credits"><h2>Version 1.3.3</h2>
+ <section className="card credits"><h2>Version 1.3.4</h2>
  <div>Ideation by Scarbooof · Made by G (ChatGPT)</div>
  <a href="https://developers.eveonline.com/docs/services/static-data/" target="_blank" rel="noreferrer">EVE Online data © CCP Games</a>
  <a href="https://github.com/Scarbooof/EVE-Online---Foundry" target="_blank" rel="noreferrer">Foundry on GitHub</a>

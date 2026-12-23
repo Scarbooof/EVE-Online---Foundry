@@ -60,13 +60,14 @@ test('Invention uses only its laboratory, character, index, tax and the shared s
  const orders=parseInvention(Object.keys(recipes).map(id=>id+',1').join('\n'),db)
  const stock=parseInvention('',db,true)
  const result=invent(db,orders,stock,c,prices)
- assert.equal(result.jobs.length,Object.keys(recipes).length)
+ assert.equal(new Set(result.jobs.map(j=>j.id)).size,Object.keys(recipes).length)
  for(const job of result.jobs){
-  const time=job.recipe.sec*Math.ceil(job.attempts/job.slots)*85*58*85/1000000
-  assert.equal(job.seconds,Math.ceil(time))
+  const time=job.recipe.sec*85*58*85/1000000
   const cost=base(db[job.id])*.02*(7*.97*(1-.1*2.1)+3+6)/100
   const cap=items[job.recipe.sources[0]].limit||1
-  const expected=job.slots*(Math.floor(job.runs/cap)*Math.round(cost*cap)+Math.round(cost*(job.runs%cap)))
+  if(job.tech===2)assert.equal(job.runs,cap)
+  const expected=job.tech===2?job.slots*job.repeat*Math.round(cost*cap):job.planned*Math.round(cost)
+  assert.equal(job.seconds,Math.ceil(time*job.runs))
   assert.equal(job.fee,expected)
  }
  const other=invent(db,orders,stock,{...c,facilities:[],mTax:97,reactionTax:96,rIndex:95,mIndex:94,manufacturingLevels:null,reactionLevel:0},prices)

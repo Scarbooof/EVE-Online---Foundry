@@ -4,6 +4,8 @@
   "copyIndex": 2,
   "scienceLevel": 5,
   "scienceSlots": 10,
+  "bpoDefault": 1,
+  "bpoOverrides": {},
   "copyImplant": 0,
   "reactionLevel": 5,
   "manufacturingImplant": 0,

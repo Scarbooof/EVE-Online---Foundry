@@ -16,16 +16,21 @@ test('Production scheduling priority never changes copying or invention',()=>{
   const p=run('batches')
   assert.deepEqual(p,run('time'))
   for(const [rows,seconds] of [[p.copies,p.copySeconds],[p.jobs,p.seconds]]){
-   const waves=Math.ceil(rows.length/scienceSlots)
-   assert.equal(Math.max(...rows.map(r=>r.wave)),waves)
+   const waves=rows===p.jobs?[2,3].reduce((n,t)=>n+Math.ceil(rows.filter(r=>r.tech===t).reduce((n,r)=>n+(t===2?r.slots*r.repeat:1),0)/scienceSlots),0):Math.ceil(rows.length/scienceSlots)
+   assert.equal(Math.max(...rows.map(r=>r.wave+(r.repeat??1)-1)),waves)
    let time=0
    for(let i=1;i<=waves;i++){
-    const batch=rows.filter(r=>r.wave===i)
+    const batch=rows.filter(r=>r.wave<=i&&i<r.wave+(r.repeat??1))
     assert.ok(batch.reduce((a,b)=>a+b.slots,0)<=scienceSlots)
     time+=Math.max(...batch.map(r=>r.seconds))
     for(const r of batch){
      const required=r.requiredRuns??r.buy
-     assert.equal(r.runs,Math.ceil(required/r.slots))
+     if(r.tech===2){
+      assert.equal(r.planned,r.runs*r.slots*r.repeat)
+      continue
+     }
+     assert.equal(r.runs,r.perCopy?Math.ceil(r.copyCount/r.slots)*r.perCopy:Math.ceil(required/r.slots))
+     assert.ok(r.planned>=required)
      assert.equal(r.planned,r.runs*r.slots)
     }
    }
