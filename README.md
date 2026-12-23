@@ -1,52 +1,31 @@
-# Foundry 1.3.3 (THE GREAT RELEASE)
+# Foundry 1.3.4 (THE GREAT RELEASE)
 https://www.youtube.com/watch?v=HTuE0Lcb74E
 
 An EVE Online industry planner for manufacturing, reactions, invention, copying, material trees market comparisons between C-J6MT and Jita.
-
+https://foundry-boh.pages.dev/
 Ideation by Scarbooof. Made by G (chatGPT).
 
 # Features #
 My bitchass is too lazy to write, probably will be a guide soon.
 
-## Where to edit
-
-| Path | Contents |
-| --- | --- |
-| app/page.jsx | Planner, navigation and application state |
-| app/invention.jsx, lib/invention.mjs, lib/science.mjs | Invention and copying |
-| app/tree-view.jsx, lib/tree.mjs | Interactive material trees |
-| app/globals.css | Layout and themes |
-| app/industry.jsx, app/stage-editor.jsx, app/item-lists.jsx | Configuration, production stages and list controls |
-| app/comparison.jsx, app/trends.jsx | Market comparisons and charts |
-| lib/plan.mjs, lib/industry.mjs, lib/stages.mjs | Production calculations, job allocation and types |
-| lib/settings.mjs, lib/pricing.mjs | Settings and pricing logic |
-| app/api/market/route.ts | Station prices and regional market history |
-| lib/*.json, public/ | Bundled data, price snapshots and icons |
-| scripts/ | Build, preview, packaging and optional catalog preparation |
-| tests/ | Node tests and reference data |
-
-The included catalogs are ready to use. The optional Python catalog tools require external data in the formats specified in their source. Browser settings are local to each site origin. Live updates require internet access and the upstream market service. Bundled prices are snapshots.
-
-## Credits
-
-EVE Online and associated game data and artwork belong to CCP Games. Foundry is an independent fan project. Jita 4-4 station quotes come from Fuzzwork. C-J6MT quotes and weekly movement come from Goonmetrics. Charts show the last three calendar months of completed daily highs in The Forge from CCP ESI. Missing trading days are left blank. Third-party dependencies retain their respective licenses.
-
-## Version 1.3.3
-
-Production inventory now uses all available stock. Existing On hand entries carry over. Reserve entries are discarded. Manufacturing sits beside Reaction, and Invention sits beside Market. The science fields are now labelled Invention index and Copying index.
-
-Industry config now includes credits, separate Scheduling and Market cards and a Capital fee selector. Normal uses the configured market fees. Zero waives sales tax and broker fees for capital hulls, including freighters and supercapitals. Components and job costs retain their usual fees.
-
-Tree view shows Steps and Types beside zoom after selection. Types balances groups across columns to make the fitted diagram larger.
-
-Category actions and Tree view controls now sit beside their page titles. Structure editors group the delete icon with the move arrows. Planner widths and main tabs stay stable when results appear.
-
-Production scheduling priority in Industry config applies to manufacturing and reactions. Time priority may use extra batches. Batch priority minimizes the number of batches first. Both search sorted, contiguous partitions. Very large batch searches may sample boundaries. Fixed BPCs keep their runs. Automatic jobs round runs per slot up to a whole number and include all extra production in material demand and fees.
-
-Copy and invention always minimize batch count. Enter Cerberus,2,Accelerant,10 or Tengu,27,Optimized Augmentation,Intact,5 in the invention planner. Owned BPCs reduce demand before the safety multiplier. Attempts are probabilistic. Each slot gets the same number of attempts within a job.
-
-The supplied defaults use time priority for production and 10 slots in each pool. The defaults include a Sotiyo research lab and a dedicated Supercapital structure. Existing settings are retained. To load the bundled defaults, use Industry config → Reset config → Restore defaults → Submit.
-
-Tree view opens with the whole graph fitted to the viewport and displays base recipe quantities and volumes. Drag a node to reposition it, pan on the background and scroll to zoom. Steps and Types are independent of production stages. Switching tabs keeps the tree until page refresh.
-
-Price comparison uses a one-hour shared quote cache. Refresh prices requests fresh quotes. The Cloudflare direct upload package omits _routes.json.
+Foundry v1.3.4
+This update focuses on improving invention and copying accuracy, making job queues easier to follow in-game, and refining the planner interface.
+Invention & Copying
+- Reworked copying and invention scheduling to account for the maximum licensed runs per BPC.
+- Copy jobs now produce maximum-run BPCs, with all newly copied runs used for invention.
+- Material requirements, installation costs and durations now account for the additional invention attempts.
+- Added BPO availability settings with a default of one original per blueprint and individual overrides.
+- Existing T1 BPC inventory now directly reduces copying requirements.
+- Identical copying requirements are consolidated across orders.
+- T2 invention and T3 reverse engineering are scheduled separately.
+- Uneven job allocations are displayed as separate rows for easier installation in-game.
+Invention Planner
+- Added column sorting to Job queue, Shopping list and Surplus.
+- Added a sales market selector for surplus valuation.
+- Added unit price, total price, volume and total volume to Surplus.
+- Reordered and renamed the five summary statistics.
+- Simplified job queue columns and rebalanced column widths.
+- Simplified batch headers and slot indicators.
+- Updated copied results to match the revised tables.
+Production Planner
+- Removed the redundant expandable inventory usage section beneath the shopping list.
